@@ -1,0 +1,87 @@
+# Building the plugins
+
+The three plugins (`lexxpluss_tools`, `LexxPlussExporter`, `LexxPlussImporter`) are built with ant against a JOSM build tree.
+Each `build.xml` imports `../build-common.xml` from that tree, so a plugin cannot be built from this repository alone.
+
+## Supported versions
+
+| | Value | Where it is set |
+|---|---|---|
+| Java target | 17 (class file version 61) | `java.lang.version` in each `build.xml` |
+| Minimum Java to run | 17 | `plugin.minimum.java.version` in each `build.xml` |
+| Minimum JOSM | 19000 (`lexxpluss_tools`), 14384 (Exporter, Importer) | `plugin.main.version` in each `build.xml` |
+| JOSM the build was tested with | r19700 | `JOSM_REV` in `tools/setup-josm-tree.sh` |
+
+The minimum JOSM values are declared, not tested. Only r19700 has been tested.
+
+JOSM checks `plugin.main.version` and `plugin.minimum.java.version` when it loads a plugin.
+With `plugin.minimum.java.version` set, JOSM on an older Java tells the user to update Java instead of failing with a class version error.
+
+## Requirements
+
+- Linux (tested on Ubuntu 22.04)
+- JDK 17 or later (tested with 21): `sudo apt install openjdk-21-jdk-headless`
+  JOSM r19680 and later is Java 17 bytecode, so an older javac cannot compile against it.
+- ant 1.10: `sudo apt install ant`
+- git and curl. svn is not needed.
+- Network access. The first build downloads Error Prone and other tools through ivy, which takes 15-20 minutes. Later builds take seconds. When the JOSM servers are down, the build can fail; retry later.
+
+## Create the JOSM tree
+
+```sh
+tools/setup-josm-tree.sh ~/workspace/josm
+```
+
+The directory defaults to `$JOSM_TREE`, then `~/workspace/josm`. The script can be run again; it skips what already exists.
+It creates this layout, which matches the JOSM SVN layout that `build-common.xml` expects:
+
+| Path | Content |
+|---|---|
+| `core/` | JOSM source, tag `19700-tested` of the GitHub mirror `JOSM/josm` (depth 1) |
+| `core/dist/josm-custom.jar` | `josm-snapshot-19700.jar`. The plugins compile against it, so JOSM itself is not built |
+| `plugins/build-common.xml` | From `JOSM/josm-plugins` at commit `c3733a0044` |
+| `plugins/00_core_tools` | Symlink to `../core/tools` |
+| `plugins/00_tools/jaxb-ri/lib` | Empty. `build-common.xml` only requires it to exist |
+| `plugins/<plugin>` | Symlinks to the plugin directories in this repository |
+| `dist/PicLayer.jar` | PicLayer v275. `lexxpluss_tools` and `LexxPlussExporter` compile against it |
+| `josm-home/` | A JOSM profile for testing, separate from `~/.josm` |
+
+`git` may rewrite `https://github.com/` to SSH through `~/.gitconfig`. Then the clone needs a working SSH agent.
+
+## Build
+
+```sh
+tools/josm-ant lexxpluss_tools clean dist     # -> <tree>/dist/lexxpluss_tools.jar
+tools/josm-ant LexxPlussExporter clean dist   # -> <tree>/dist/lexxpluss.jar
+tools/josm-ant LexxPlussImporter clean dist   # -> <tree>/dist/lexxpluss_importer.jar
+```
+
+`tools/josm-ant` reads `JOSM_TREE` (default `~/workspace/josm`) and `JOSM_JDK` (default `$JAVA_HOME`, then `/usr/lib/jvm/java-21-openjdk-amd64`).
+It writes classes and javadoc under `<tree>/build/`, so the build leaves nothing in this repository.
+
+Do not run plain `ant`, in this repository or in the symlinked directory.
+ant opens `build.xml` by its real path, so `../build-common.xml` is looked up next to this repository and is not found.
+`tools/josm-ant` passes the symlinked path with `-f`.
+
+The build log shows `Cannot run program "svn"`. `build-common.xml` tries to read the core revision with svn and continues without it.
+
+## Install for testing
+
+```sh
+tools/josm-ant lexxpluss_tools install   # copies the jar to <tree>/josm-home/plugins
+tools/josm-dev                           # JOSM r19700 with the profile in <tree>/josm-home
+```
+
+`tools/josm-dev` runs JOSM with `-Djosm.home=<tree>/josm-home`, so your settings in `~/.josm` are not touched.
+Enable the plugins once in Preferences > Plugins of that profile. To test with another JOSM jar, set `JOSM_JAR`.
+
+Plain `ant install` copies the jar to `~/.local/share/JOSM/plugins`. JOSM on Linux ignores that directory while `~/.josm` exists, so the installed jar may not load.
+
+To use a jar in your normal JOSM, copy it from `<tree>/dist/` to `~/.josm/plugins/` (or the plugins directory of your JOSM profile).
+
+## Raising the versions
+
+- To build against a newer JOSM, change `JOSM_REV`, `JOSM_TAG` and `PLUGINS_COMMIT` in `tools/setup-josm-tree.sh` (take a josm-plugins commit from the same period), and create a new tree.
+  Update "JOSM the build was tested with" above after testing.
+- When a plugin starts to use a newer JOSM API, raise its `plugin.main.version` to the JOSM revision that added that API.
+- When the Java target changes, change `java.lang.version` and `plugin.minimum.java.version` together, in all three plugins.
