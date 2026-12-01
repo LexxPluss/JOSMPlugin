@@ -1,0 +1,14 @@
+#!/bin/sh
+# Start JOSM with the profile in the JOSM tree instead of ~/.josm.
+# Usage: tools/josm-dev [josm args...]
+# Env: JOSM_TREE (default ~/workspace/josm), JOSM_JDK (default $JAVA_HOME, then JDK 21),
+#      JOSM_JAR (default: the tree's josm-custom.jar).
+set -eu
+tree=${JOSM_TREE:-$HOME/workspace/josm}
+jdk=${JOSM_JDK:-${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}}
+jar=${JOSM_JAR:-$tree/core/dist/josm-custom.jar}
+# Memory and module options follow the Debian/Ubuntu /usr/bin/josm.
+exec "$jdk/bin/java" -XX:MaxRAMPercentage=75.0 -Xms256m \
+    --add-modules java.scripting,java.sql \
+    -Djosm.home="$tree/josm-home" \
+    -jar "$jar" "$@"
