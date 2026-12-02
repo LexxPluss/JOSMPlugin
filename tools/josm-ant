@@ -10,6 +10,7 @@ shift
 [ -f "$tree/plugins/build-common.xml" ] || { echo "no JOSM tree at $tree: run tools/setup-josm-tree.sh" >&2; exit 1; }
 [ -f "$tree/plugins/$plugin/build.xml" ] || { echo "no plugin $plugin in $tree/plugins" >&2; exit 1; }
 check_tree_versions
+check_plugin_link "$plugin"
 require_jdk
 
 # Pass the symlinked path with -f. Otherwise ant opens build.xml by its

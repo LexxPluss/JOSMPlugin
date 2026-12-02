@@ -32,7 +32,9 @@ With `plugin.minimum.java.version` set, JOSM on an older Java tells the user to 
 tools/setup-josm-tree.sh ~/workspace/josm
 ```
 
-The directory defaults to `$JOSM_TREE`, then `~/workspace/josm`. The script can be run again; it skips what already exists.
+The directory defaults to `$JOSM_TREE`, then `~/workspace/josm`. It must be empty, or a tree that this script made; the path must not contain spaces.
+The script can be run again; it skips what already exists.
+Use one tree per checkout: the tree links to the checkout that created it, and `tools/josm-ant` stops when run from another one.
 It creates this layout, which matches the JOSM SVN layout that `build-common.xml` expects.
 The versions come from `tools/josm-env.sh`.
 
@@ -46,7 +48,7 @@ The versions come from `tools/josm-env.sh`.
 | `plugins/<plugin>` | Symlinks to the plugin directories in this repository |
 | `dist/PicLayer.jar` | PicLayer `PICLAYER_VERSION`. `lexxpluss_tools` and `LexxPlussExporter` compile against it |
 | `josm-home/` | A JOSM profile for testing, separate from `~/.josm` |
-| `versions` | The versions the tree was made for. The scripts stop when they differ from `tools/josm-env.sh` |
+| `versions` | The versions the tree was made for. The scripts stop when it is missing or differs from `tools/josm-env.sh` |
 
 ## Build
 
