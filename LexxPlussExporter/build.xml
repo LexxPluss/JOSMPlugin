@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <project name="lexxpluss" default="dist" basedir="." xmlns:ivy="antlib:org.apache.ivy.ant">
 
-    <!-- Keep these two equal. JOSM refuses to load the plugin on an older Java
-         and says so, instead of failing with a class version error. -->
+    <!-- Pinned so that a newer build-common.xml default does not change the target. -->
     <property name="java.lang.version" value="17"/>
-    <property name="plugin.minimum.java.version" value="17"/>
+    <property name="plugin.minimum.java.version" value="${java.lang.version}"/>
 
     <!-- enter the SVN commit message -->
     <property name="commit.message" value="Commit message"/>
