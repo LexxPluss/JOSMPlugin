@@ -1,21 +1,16 @@
 #!/bin/sh
 # Build one plugin against the JOSM tree made by setup-josm-tree.sh.
 # Usage: tools/josm-ant <plugin> [targets...]   e.g. tools/josm-ant lexxpluss_tools clean dist
-# Env: JOSM_TREE (default ~/workspace/josm), JOSM_JDK (default $JAVA_HOME, then JDK 21).
+# Env: JOSM_TREE, JOSM_JDK (defaults in tools/josm-env.sh).
 set -eu
+. "$(dirname "$0")/josm-env.sh"
 [ $# -ge 1 ] || { echo "usage: josm-ant <plugin> [targets...]" >&2; exit 2; }
 plugin=$1
 shift
-tree=${JOSM_TREE:-$HOME/workspace/josm}
 [ -f "$tree/plugins/build-common.xml" ] || { echo "no JOSM tree at $tree: run tools/setup-josm-tree.sh" >&2; exit 1; }
 [ -f "$tree/plugins/$plugin/build.xml" ] || { echo "no plugin $plugin in $tree/plugins" >&2; exit 1; }
-
-# JOSM r19680+ is Java 17 bytecode; an older javac cannot read it.
-jdk=${JOSM_JDK:-${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}}
-[ -x "$jdk/bin/javac" ] || { echo "no javac in $jdk: install JDK 17+ or set JOSM_JDK" >&2; exit 1; }
-major=$("$jdk/bin/javac" -version 2>&1 | sed -n 's/^javac \([0-9]*\).*/\1/p')
-[ "${major:-0}" -ge 17 ] || { echo "javac in $jdk is $major; JDK 17+ is required" >&2; exit 1; }
-export JAVA_HOME="$jdk"
+check_tree_versions
+require_jdk
 
 # Pass the symlinked path with -f. Otherwise ant opens build.xml by its
 # real path, and ../build-common.xml resolves outside the tree.
