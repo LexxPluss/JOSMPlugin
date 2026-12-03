@@ -20,12 +20,14 @@ jobs:
     runs-on: ubuntu-24.04
     # The first ivy resolve against josm-nexus takes 15-20 minutes.
     timeout-minutes: 40
-    env:
-      JOSM_TREE: ${{ runner.temp }}/josm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      # Set in a step: the runner context is not available in jobs.<id>.env.
+      - name: Set the JOSM tree path
+        run: echo "JOSM_TREE=$RUNNER_TEMP/josm" >> "$GITHUB_ENV"
 
       - name: Select the plugins to build
         id: changes
