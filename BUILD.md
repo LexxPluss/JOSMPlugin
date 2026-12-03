@@ -109,3 +109,4 @@ To use a jar in your normal JOSM, copy it from `<tree>/dist/` to `~/.josm/plugin
   Update "JOSM the build was tested with" above after testing.
 - When a plugin starts to use a newer JOSM API, raise its `plugin.main.version` to the JOSM revision that added that API.
 - To change the Java target, change `java.lang.version` in all three plugins. `plugin.minimum.java.version` follows it.
+
