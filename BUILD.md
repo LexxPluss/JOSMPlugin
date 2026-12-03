@@ -87,7 +87,7 @@ The job summary lists the changed files and the plugins it built.
 Each built jar is uploaded as its own workflow artifact (`lexxpluss_tools.jar`, `lexxpluss.jar`, `lexxpluss_importer.jar`), not zipped.
 These artifacts are build output for review, not releases.
 
-The ivy cache is kept between runs, keyed on `tools/josm-env.sh`. Without the cache, a run downloads Error Prone and the other ivy dependencies again (15-20 minutes locally).
+The ivy cache is kept between runs, keyed on `tools/josm-env.sh`. Only a successful run saves it, and a pull request can restore the one saved on `master`. Without the cache, a run downloads Error Prone and the other ivy dependencies again (15-20 minutes locally).
 
 ## Install for testing
 

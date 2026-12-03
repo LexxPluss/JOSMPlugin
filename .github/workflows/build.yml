@@ -14,7 +14,7 @@ permissions:
 # A push builds only its own before..after, so each push to master gets
 # its own group: a queued run replaced by a later one would never build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -112,17 +112,14 @@ jobs:
         if: steps.changes.outputs.LexxPlussImporter == 'true' && steps.setup.outcome == 'success' && !cancelled()
         run: tools/josm-ant LexxPlussImporter clean dist
 
-      # Saved even when a build fails: the ivy resolve does not depend on
-      # the compile, and redoing it takes 15-20 minutes. A timeout or a
-      # cancel counts as cancelled, so a half-done resolve is not saved.
-      # A failed run may also have a half-done resolve (a josm-nexus
-      # error), so it saves under a run-specific key: restore-keys still
-      # finds it, and the primary key stays free for a successful run.
+      # Saved only by a successful run. A failed run may hold a half-done
+      # resolve (a josm-nexus error), and restoring it would keep later
+      # runs failing. Pull requests restore the cache saved on master.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.setup.outcome == 'success' && steps.ivy_cache.outputs.cache-hit != 'true' && !cancelled()
+        if: success() && steps.setup.outcome == 'success' && steps.ivy_cache.outputs.cache-hit != 'true'
         with:
           path: ${{ env.JOSM_TREE }}/.ant-home
-          key: ${{ steps.ivy_cache.outputs.cache-primary-key }}${{ job.status == 'failure' && format('-failed-{0}', github.run_id) || '' }}
+          key: ${{ steps.ivy_cache.outputs.cache-primary-key }}
 
       # One artifact per jar, and only for the plugins built above.
       # archive: false uploads the jar itself, named after the file.
