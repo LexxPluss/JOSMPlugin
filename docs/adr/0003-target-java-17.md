@@ -26,7 +26,7 @@ All three plugins target Java 17, the same version as JOSM itself. Each
 
 ## Not decided here
 
-- The minimum JOSM version and how old Java runtimes are kept out: ADR 0002.
+- The minimum JOSM version and how old Java runtimes are kept out: ADR 0004.
 - When the next release is cut and its `plugin.version`.
 
 ## Consequences
