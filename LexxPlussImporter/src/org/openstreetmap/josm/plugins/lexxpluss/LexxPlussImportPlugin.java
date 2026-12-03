@@ -19,3 +19,5 @@ public class LexxPlussImportPlugin extends Plugin {
         ExtensionFileFilter.addImporter(new LexxPlussImporter());
     }
 }
+
+this does not compile
