@@ -47,8 +47,8 @@ jobs:
             push) range="$PUSH_BEFORE..$PUSH_AFTER" ;;
             *) range= ;;
           esac
-          # A new branch has an all-zero "before", and a force push may
-          # leave it outside the history. Then build everything.
+          # A force push may leave "before" outside the history (and a newly
+          # created branch has an all-zero one). Then build everything.
           if [ -n "$range" ] && files=$(git diff --no-renames --name-only "$range"); then
             echo "Files changed in $range:" >> "$GITHUB_STEP_SUMMARY"
             printf '%s\n' "$files" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
@@ -101,7 +101,7 @@ jobs:
       # Each build runs even if another one failed, to show all errors.
       - name: Build lexxpluss_tools
         id: build_tools
-        if: steps.changes.outputs.lexxpluss_tools == 'true' && steps.setup.outcome == 'success'
+        if: steps.changes.outputs.lexxpluss_tools == 'true' && steps.setup.outcome == 'success' && !cancelled()
         run: tools/josm-ant lexxpluss_tools clean dist
       - name: Build LexxPlussExporter
         id: build_exporter
@@ -125,21 +125,22 @@ jobs:
           key: ${{ steps.ivy_cache.outputs.cache-primary-key }}${{ job.status == 'failure' && format('-failed-{0}', github.run_id) || '' }}
 
       # One artifact per jar, and only for the plugins built above.
+      # archive: false uploads the jar itself, named after the file.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.build_tools.outcome == 'success' && !cancelled()
         with:
-          name: lexxpluss_tools.jar
           path: ${{ env.JOSM_TREE }}/dist/lexxpluss_tools.jar
+          archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.build_exporter.outcome == 'success' && !cancelled()
         with:
-          name: lexxpluss.jar
           path: ${{ env.JOSM_TREE }}/dist/lexxpluss.jar
+          archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.build_importer.outcome == 'success' && !cancelled()
         with:
-          name: lexxpluss_importer.jar
           path: ${{ env.JOSM_TREE }}/dist/lexxpluss_importer.jar
+          archive: false
           if-no-files-found: error
