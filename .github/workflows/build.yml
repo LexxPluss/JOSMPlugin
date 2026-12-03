@@ -11,8 +11,10 @@ on:
 permissions:
   contents: read
 
+# A push builds only its own before..after, so each push to master gets
+# its own group: a queued run replaced by a later one would never build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
