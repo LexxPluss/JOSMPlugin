@@ -1,0 +1,125 @@
+name: build
+
+# Builds only the plugins a change touches, so that the jars of unchanged
+# plugins are not produced and mistaken for new versions (IOP-3796).
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # The first ivy resolve against josm-nexus takes 15-20 minutes.
+    timeout-minutes: 40
+    env:
+      JOSM_TREE: ${{ runner.temp }}/josm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Select the plugins to build
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          plugins="lexxpluss_tools LexxPlussExporter LexxPlussImporter"
+          case $EVENT in
+            pull_request) range="$PR_BASE...$PR_HEAD" ;;
+            push) range="$PUSH_BEFORE..$PUSH_AFTER" ;;
+            *) range= ;;
+          esac
+          # A new branch has an all-zero "before", and a force push may
+          # leave it outside the history. Then build everything.
+          if [ -n "$range" ] && files=$(git diff --name-only "$range"); then
+            echo "Files changed in $range:" >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$files" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No usable diff range ($EVENT): building all plugins." >> "$GITHUB_STEP_SUMMARY"
+            files=tools/
+          fi
+          # tools/ and this workflow define the JOSM tree, so they affect
+          # every plugin.
+          all=false
+          printf '%s\n' "$files" | grep -qE '^(tools/|\.github/workflows/build\.yml$)' && all=true
+          any=false
+          for p in $plugins; do
+            build=$all
+            printf '%s\n' "$files" | grep -q "^$p/" && build=true
+            [ "$build" = true ] && any=true
+            echo "$p=$build" >> "$GITHUB_OUTPUT"
+            echo "- $p: build=$build" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "any=$any" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.changes.outputs.any == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install ant
+        if: steps.changes.outputs.any == 'true'
+        run: command -v ant || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ant; }
+
+      # Versions are pinned in tools/josm-env.sh.
+      - name: Create the JOSM tree
+        id: setup
+        if: steps.changes.outputs.any == 'true'
+        run: tools/setup-josm-tree.sh
+
+      # Restored after the tree is created: setup-josm-tree.sh refuses a
+      # non-empty directory that has no versions file.
+      # josm-ant sets user.home to $JOSM_TREE/.ant-home, so ivy caches there.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.setup.outcome == 'success'
+        with:
+          path: ${{ env.JOSM_TREE }}/.ant-home
+          key: josm-ivy-${{ runner.os }}-${{ hashFiles('tools/josm-env.sh') }}
+
+      # Each build runs even if another one failed, to show all errors.
+      - name: Build lexxpluss_tools
+        id: build_tools
+        if: steps.changes.outputs.lexxpluss_tools == 'true' && steps.setup.outcome == 'success'
+        run: JOSM_JDK=$JAVA_HOME tools/josm-ant lexxpluss_tools clean dist
+      - name: Build LexxPlussExporter
+        id: build_exporter
+        if: steps.changes.outputs.LexxPlussExporter == 'true' && steps.setup.outcome == 'success' && !cancelled()
+        run: JOSM_JDK=$JAVA_HOME tools/josm-ant LexxPlussExporter clean dist
+      - name: Build LexxPlussImporter
+        id: build_importer
+        if: steps.changes.outputs.LexxPlussImporter == 'true' && steps.setup.outcome == 'success' && !cancelled()
+        run: JOSM_JDK=$JAVA_HOME tools/josm-ant LexxPlussImporter clean dist
+
+      # One artifact per jar, and only for the plugins built above.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build_tools.outcome == 'success' && !cancelled()
+        with:
+          name: lexxpluss_tools.jar
+          path: ${{ env.JOSM_TREE }}/dist/lexxpluss_tools.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build_exporter.outcome == 'success' && !cancelled()
+        with:
+          name: lexxpluss.jar
+          path: ${{ env.JOSM_TREE }}/dist/lexxpluss.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build_importer.outcome == 'success' && !cancelled()
+        with:
+          name: lexxpluss_importer.jar
+          path: ${{ env.JOSM_TREE }}/dist/lexxpluss_importer.jar
+          if-no-files-found: error
