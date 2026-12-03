@@ -47,7 +47,7 @@ jobs:
           esac
           # A new branch has an all-zero "before", and a force push may
           # leave it outside the history. Then build everything.
-          if [ -n "$range" ] && files=$(git diff --name-only "$range"); then
+          if [ -n "$range" ] && files=$(git diff --no-renames --name-only "$range"); then
             echo "Files changed in $range:" >> "$GITHUB_STEP_SUMMARY"
             printf '%s\n' "$files" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
           else
