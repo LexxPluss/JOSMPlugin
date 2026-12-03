@@ -56,11 +56,13 @@ jobs:
           fi
           # tools/ and this workflow define the JOSM tree, so they affect
           # every plugin.
-          printf '%s\n' "$files" | grep -qE '^(tools/|\.github/workflows/build\.yml$)' && all=true
+          # Here-strings, not pipes: under pipefail, grep -q exiting early
+          # can fail the pipe with SIGPIPE and drop the match.
+          grep -qE '^(tools/|\.github/workflows/build\.yml$)' <<< "$files" && all=true
           any=false
           for p in $plugins; do
             build=$all
-            printf '%s\n' "$files" | grep -q "^$p/" && build=true
+            grep -q "^$p/" <<< "$files" && build=true
             [ "$build" = true ] && any=true
             echo "$p=$build" >> "$GITHUB_OUTPUT"
             echo "- $p: build=$build" >> "$GITHUB_STEP_SUMMARY"
