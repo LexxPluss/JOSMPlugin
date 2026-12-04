@@ -1,0 +1,44 @@
+#!/bin/sh
+# Print a plugin jar's Plugin-Version, and optionally check it.
+# Usage: tools/check-jar <jar> [--version V] [--java N]
+#   --version V  fail unless Plugin-Version is V
+#   --java N     fail unless every plugin class targets Java N
+set -eu
+usage() { echo "usage: check-jar <jar> [--version V] [--java N]" >&2; exit 2; }
+[ $# -ge 1 ] || usage
+jar=$1
+shift
+want_version= want_java=
+while [ $# -gt 0 ]; do
+    case $1 in
+        --version) [ $# -ge 2 ] || usage; want_version=$2; shift 2 ;;
+        --java) [ $# -ge 2 ] || usage; want_java=$2; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[ -f "$jar" ] || { echo "$jar: no such file" >&2; exit 1; }
+
+# The manifest ends lines with CRLF.
+version=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Plugin-Version: //p')
+[ -n "$version" ] || { echo "$jar: no Plugin-Version in the manifest" >&2; exit 1; }
+if [ -n "$want_version" ] && [ "$version" != "$want_version" ]; then
+    echo "$jar: Plugin-Version is $version, expected $want_version" >&2
+    exit 1
+fi
+
+if [ -n "$want_java" ]; then
+    # Only the plugin's own classes: lexxpluss_tools bundles JSch, whose
+    # classes target an older Java.
+    classes=$(unzip -Z1 "$jar" | grep '^org/openstreetmap/josm/plugins/lexxpluss/.*\.class$' || true)
+    [ -n "$classes" ] || { echo "$jar: no plugin classes" >&2; exit 1; }
+    want_major=$((want_java + 44))
+    for c in $classes; do
+        # Bytes 6-7 of a class file are its major version, big-endian.
+        major=$(unzip -p "$jar" "$c" | od -An -tu1 -j6 -N2 | awk '{print $1 * 256 + $2}')
+        if [ "$major" != "$want_major" ]; then
+            echo "$jar: $c has class version $major, expected $want_major (Java $want_java)" >&2
+            exit 1
+        fi
+    done
+fi
+echo "$version"
