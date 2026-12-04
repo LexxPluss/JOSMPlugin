@@ -72,6 +72,33 @@ jobs:
             exit 1
           fi
 
+      # The release keeps the other two jars of the latest release. The
+      # tagged plugin's jar there tells whether its version was bumped.
+      - name: Download the latest release
+        id: latest
+        env:
+          JAR: ${{ steps.tag.outputs.jar }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          dir=$RUNNER_TEMP/jars
+          mkdir "$dir"
+          latest=$(gh release view --json tagName --jq .tagName)
+          gh release download "$latest" --dir "$dir" \
+            --pattern lexxpluss_tools.jar --pattern lexxpluss.jar --pattern lexxpluss_importer.jar
+          for j in lexxpluss_tools.jar lexxpluss.jar lexxpluss_importer.jar; do
+            tools/check-jar "$dir/$j" > /dev/null
+          done
+          released=$(tools/check-jar "$dir/$JAR")
+          newest=$(printf '%s\n%s\n' "$released" "$VERSION" | sort -V | tail -n 1)
+          if [ "$VERSION" = "$released" ] || [ "$newest" != "$VERSION" ]; then
+            echo "::error::$JAR in $latest is version $released; bump plugin.version above it before tagging"
+            exit 1
+          fi
+          {
+            echo "dir=$dir"
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+
       # Set in a step: the runner context is not available in jobs.<id>.env.
       - name: Set the JOSM tree path
         run: echo "JOSM_TREE=$RUNNER_TEMP/josm" >> "$GITHUB_ENV"
@@ -101,35 +128,24 @@ jobs:
         env:
           PLUGIN: ${{ steps.tag.outputs.plugin }}
 
-      - name: Collect and check the three jars
-        id: jars
+      # Replaces the tagged plugin's jar from the latest release.
+      - name: Check the built jar
         env:
           JAR: ${{ steps.tag.outputs.jar }}
           VERSION: ${{ steps.tag.outputs.version }}
           JAVA: ${{ steps.tag.outputs.java }}
+          DIR: ${{ steps.latest.outputs.dir }}
         run: |
-          dir=$RUNNER_TEMP/jars
-          mkdir "$dir"
-          cp "$JOSM_TREE/dist/$JAR" "$dir/"
-          tools/check-jar "$dir/$JAR" --version "$VERSION" --java "$JAVA"
-          latest=$(gh release view --json tagName --jq .tagName)
-          for j in lexxpluss_tools.jar lexxpluss.jar lexxpluss_importer.jar; do
-            [ "$j" = "$JAR" ] && continue
-            gh release download "$latest" --pattern "$j" --dir "$dir"
-            tools/check-jar "$dir/$j"
-          done
-          {
-            echo "dir=$dir"
-            echo "latest=$latest"
-          } >> "$GITHUB_OUTPUT"
+          tools/check-jar "$JOSM_TREE/dist/$JAR" --version "$VERSION" --java "$JAVA"
+          cp "$JOSM_TREE/dist/$JAR" "$DIR/$JAR"
 
       # The same version lines as the releases made by hand, read from the
       # jars that the release holds.
       - name: Create the draft release
         env:
           PLUGIN: ${{ steps.tag.outputs.plugin }}
-          DIR: ${{ steps.jars.outputs.dir }}
-          LATEST: ${{ steps.jars.outputs.latest }}
+          DIR: ${{ steps.latest.outputs.dir }}
+          LATEST: ${{ steps.latest.outputs.latest }}
         run: |
           body=$RUNNER_TEMP/body.md
           {

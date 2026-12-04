@@ -46,8 +46,9 @@ Positive:
   offers no update for it is inferred, not checked.
 - The latest release always holds three jars, because the workflow fails
   unless it has all three.
-- The tag names the plugin and version, and the workflow refuses a tag whose
-  version differs from `plugin.version` in `build.xml`.
+- The tag names the plugin and version. The workflow refuses a tag whose
+  version differs from `plugin.version` in `build.xml`, or is not newer than
+  the plugin's jar in the latest release.
 
 Negative / trade-offs:
 - A plugin keeps the jar of its last release, so the three jars in one

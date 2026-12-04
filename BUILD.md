@@ -100,6 +100,7 @@ It builds that plugin, copies the other two jars unchanged from the latest relea
 It fails, and creates nothing, when:
 
 - the tag's version differs from `plugin.version` in the plugin's `build.xml`;
+- the tag's version is not newer than that plugin's jar in the latest release (`plugin.version` was not bumped);
 - the built jar's `Plugin-Version` or Java target differs from `build.xml` (checked with `tools/check-jar`);
 - a jar cannot be copied from the latest release;
 - another draft release exists.
