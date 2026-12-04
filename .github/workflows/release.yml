@@ -74,6 +74,8 @@ jobs:
 
       # Both drafts would copy the same latest release. Publishing the
       # second would then put back the old jar of the first one's plugin.
+      # A release that already has this tag would be deleted by the cleanup
+      # in the last step, which assumes this run made it.
       - name: Refuse to make a second draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,6 +83,10 @@ jobs:
           drafts=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')
           if [ -n "$drafts" ]; then
             echo "::error::Publish or delete the open draft release first: $drafts"
+            exit 1
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::A release for $TAG already exists"
             exit 1
           fi
 
