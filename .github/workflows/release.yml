@@ -16,6 +16,8 @@ permissions:
   contents: read
 
 # Two runs at once would both pass the check for an open draft.
+# GitHub keeps one pending run per group: a third tag pushed while one
+# run is going cancels the second tag's pending run.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -27,18 +29,26 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: write
+    # GH_TOKEN can write releases, so only the steps that call gh get it.
+    # The build runs third-party code (ivy dependencies, Error Prone).
     env:
-      GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
       # The full history tells whether the tagged commit is on master.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
+      # A tag on a branch would release code that was not reviewed.
       - name: Read the tag
         id: tag
         run: |
+          git rev-parse --verify --quiet origin/master > /dev/null || { echo "::error::origin/master was not fetched"; exit 1; }
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::The tagged commit $GITHUB_SHA is not on master. Tag a commit on master."
+            exit 1
+          fi
           plugin=${TAG%%/*}
           version=${TAG#*/v}
           case $plugin in
@@ -65,6 +75,8 @@ jobs:
       # Both drafts would copy the same latest release. Publishing the
       # second would then put back the old jar of the first one's plugin.
       - name: Refuse to make a second draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           drafts=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')
           if [ -n "$drafts" ]; then
@@ -77,6 +89,7 @@ jobs:
       - name: Download the latest release
         id: latest
         env:
+          GH_TOKEN: ${{ github.token }}
           JAR: ${{ steps.tag.outputs.jar }}
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
@@ -143,6 +156,7 @@ jobs:
       # jars that the release holds.
       - name: Create the draft release
         env:
+          GH_TOKEN: ${{ github.token }}
           PLUGIN: ${{ steps.tag.outputs.plugin }}
           DIR: ${{ steps.latest.outputs.dir }}
           LATEST: ${{ steps.latest.outputs.latest }}
@@ -154,12 +168,17 @@ jobs:
             done
             echo
             echo "Built from this tag: $PLUGIN. The other two jars are copied unchanged from $LATEST."
-            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-              echo
-              echo "**Do not publish: the tagged commit $GITHUB_SHA is not on master.**"
-            fi
           } > "$body"
           cat "$body" >> "$GITHUB_STEP_SUMMARY"
+          # gh creates the draft before it uploads the jars, so a failed
+          # upload leaves a draft without all three. Remove it; keep the tag.
+          created=true
           gh release create "$TAG" --draft --verify-tag --title "$TAG" \
             --notes-file "$body" --generate-notes --notes-start-tag "$LATEST" \
-            "$DIR/lexxpluss_tools.jar" "$DIR/lexxpluss.jar" "$DIR/lexxpluss_importer.jar"
+            "$DIR/lexxpluss_tools.jar" "$DIR/lexxpluss.jar" "$DIR/lexxpluss_importer.jar" || created=false
+          assets=$(gh release view "$TAG" --json assets --jq '.assets | length' 2> /dev/null || echo 0)
+          if [ "$created" != true ] || [ "$assets" != 3 ]; then
+            gh release delete "$TAG" --yes 2> /dev/null || true
+            echo "::error::The draft release did not get all three jars ($assets), so it was deleted. Run the workflow again."
+            exit 1
+          fi

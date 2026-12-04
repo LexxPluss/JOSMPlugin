@@ -44,8 +44,9 @@ Only one draft may be open at a time.
 Positive:
 - A plugin that did not change keeps the same jar and version. That JOSM then
   offers no update for it is inferred, not checked.
-- The latest release always holds three jars, because the workflow fails
-  unless it has all three.
+- The workflow leaves a draft only when it holds all three jars. That the
+  published latest release does too rests on the maintainer's check before
+  publishing.
 - The tag names the plugin and version. The workflow refuses a tag whose
   version differs from `plugin.version` in `build.xml`, or is not newer than
   the plugin's jar in the latest release.
