@@ -85,10 +85,14 @@ jobs:
             echo "::error::Publish or delete the open draft release first: $drafts"
             exit 1
           fi
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::error::A release for $TAG already exists"
+          if out=$(gh release view "$TAG" --json tagName 2>&1); then
+            echo "::error::A release for $TAG already exists. Do not delete it: bump plugin.version and tag the new version."
             exit 1
           fi
+          case $out in
+            *"release not found"*) ;;
+            *) echo "::error::Could not check for a release $TAG: $out"; exit 1 ;;
+          esac
 
       # The release keeps the other two jars of the latest release. The
       # tagged plugin's jar there tells whether its version was bumped.
@@ -178,22 +182,28 @@ jobs:
           cat "$body" >> "$GITHUB_STEP_SUMMARY"
           # gh creates the draft before it uploads the jars, so a failed
           # upload leaves a draft without all three. Remove it; keep the tag.
-          if gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+          created=true
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
             --notes-file "$body" --generate-notes --notes-start-tag "$LATEST" \
-            "$DIR/lexxpluss_tools.jar" "$DIR/lexxpluss.jar" "$DIR/lexxpluss_importer.jar"; then
-            # A failed read is not a missing jar: keep the draft for a person to check.
-            if ! uploaded=$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.state == "uploaded")] | length'); then
-              echo "::error::Could not read the draft release $TAG. Check that it has the three jars, or delete it."
-              exit 1
-            fi
-            [ "$uploaded" = 3 ] && exit 0
-            echo "::error::The draft release has $uploaded uploaded jars, not 3."
+            "$DIR/lexxpluss_tools.jar" "$DIR/lexxpluss.jar" "$DIR/lexxpluss_importer.jar" || created=false
+          # A failed read is not a missing draft or jar: leave the release for a person to check.
+          if ! state=$(gh release view "$TAG" --json isDraft,assets \
+            --jq '"\(.isDraft) \([.assets[] | select(.state == "uploaded")] | length)"' 2>&1); then
+            case $state in
+              *"release not found"*) echo "::error::No draft release was made. Re-run this job." ;;
+              *) echo "::error::Could not read the release $TAG: $state. Check it on the Releases page." ;;
+            esac
+            exit 1
           fi
-          if ! gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::error::No draft release was made. Run the workflow again."
-          elif gh release delete "$TAG" --yes; then
-            echo "::error::The draft release did not get all three jars, so it was deleted. Run the workflow again."
+          case "$created $state" in
+            "true true 3") exit 0 ;;
+            *" false "*)
+              echo "::error::The release $TAG is not a draft, so this run did not make it. Check it on the Releases page."
+              exit 1 ;;
+          esac
+          if gh release delete "$TAG" --yes; then
+            echo "::error::The draft release did not get all three uploaded jars ($state), so it was deleted. Re-run this job."
           else
-            echo "::error::The draft release did not get all three jars, and it could not be deleted. Delete it, then run the workflow again."
+            echo "::error::The draft release did not get all three uploaded jars ($state), and it could not be deleted. Delete the draft and keep the tag, then re-run this job."
           fi
           exit 1
