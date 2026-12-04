@@ -105,8 +105,11 @@ It fails without leaving a draft when:
 - the built jar's `Plugin-Version` or Java target differs from `build.xml` (checked with `tools/check-jar`);
 - a jar cannot be copied from the latest release;
 - another draft release exists;
-- a release for the tag already exists;
-- the upload of a jar fails (the partial draft is deleted, or the error says to delete it by hand; the tag stays, so re-run the failed job).
+- a release for the tag already exists. Do not delete that release: bump `plugin.version` and tag the new version.
+
+When the upload of a jar fails, the job deletes the partial draft and keeps the tag. Re-run the failed job.
+If the error says the draft could not be deleted, delete only the draft (`gh release delete <tag> --yes`, without `--cleanup-tag`) and re-run the job.
+If the error says the release could not be read, check it on the Releases page: the draft may be complete or partial.
 
 A draft holds the jars of the release that was latest when it was made.
 Two drafts would copy the same latest release, so publishing the second would put back the first one's old jar.
@@ -139,7 +142,7 @@ Procedure:
 
 The jars of the plugins not released stay as they were, including their Java target.
 
-If the workflow fails for another reason than an upload, or a draft must be discarded, delete the draft and the tag, fix the cause, and tag again.
+For the other failures, or when a draft must be discarded, delete the draft and the tag, fix the cause, and tag again.
 The tag must be deleted first: pushing a tag that already exists starts no run.
 
 ```sh
