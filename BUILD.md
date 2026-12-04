@@ -105,12 +105,14 @@ It fails without leaving a draft when:
 - the built jar's `Plugin-Version` or Java target differs from `build.xml` (checked with `tools/check-jar`);
 - a jar cannot be copied from the latest release;
 - another draft release exists;
-- the upload of a jar fails (the partial draft is deleted; the tag stays, so re-run the failed job).
+- a release for the tag already exists;
+- the upload of a jar fails (the partial draft is deleted, or the error says to delete it by hand; the tag stays, so re-run the failed job).
 
 A draft holds the jars of the release that was latest when it was made.
 Two drafts would copy the same latest release, so publishing the second would put back the first one's old jar.
 Publish or delete a draft before tagging the next plugin, and do not make releases outside this workflow.
 Only one run waits at a time: if a third tag is pushed while one run is going and another waits, the waiting run is cancelled and its tag gets no draft.
+A cancelled run is shown as cancelled, not failed. Delete that tag and push it again, as below.
 
 Procedure:
 
@@ -125,7 +127,7 @@ Procedure:
 3. Wait for the `release` workflow, then open the draft on the Releases page. Check that:
    - it has the three jars;
    - the first three lines of the body list the expected versions;
-   - the release named in "copied unchanged from ..." is still the latest release (`gh release view --json tagName`). If not, delete the draft and tag again.
+   - the release named in "copied unchanged from ..." is still the latest release (`gh release view --json tagName`). If not, delete the draft and the tag as below, and tag again.
 4. Publish it as the latest release:
 
    ```sh
@@ -137,7 +139,8 @@ Procedure:
 
 The jars of the plugins not released stay as they were, including their Java target.
 
-If the workflow fails, or a draft must be discarded, delete the draft and the tag, fix the cause, and tag again:
+If the workflow fails for another reason than an upload, or a draft must be discarded, delete the draft and the tag, fix the cause, and tag again.
+The tag must be deleted first: pushing a tag that already exists starts no run.
 
 ```sh
 gh release delete lexxpluss_tools/v1.7.2 --cleanup-tag --yes   # when a draft was created
