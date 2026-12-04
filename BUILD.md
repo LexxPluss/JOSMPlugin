@@ -67,6 +67,28 @@ ant opens `build.xml` by its real path, so `../build-common.xml` is looked up ne
 
 The build log shows `Cannot run program "svn"`. `build-common.xml` tries to read the core revision with svn and continues without it.
 
+## CI
+
+`.github/workflows/build.yml` runs on every pull request, on pushes to `master`, and by hand (`workflow_dispatch`).
+It creates the tree with `tools/setup-josm-tree.sh` and builds with `tools/josm-ant`, so CI uses the versions in `tools/josm-env.sh`.
+
+It builds only the plugins whose directory the change touches, so that a jar of an unchanged plugin is not taken for a new version.
+
+| Change | Plugins built |
+|---|---|
+| Files under a plugin directory | That plugin |
+| `tools/` or the workflow file | All three |
+| Anything else only (docs, `BUILD.md`) | None; the check passes |
+| Manual run, or a push to `master` whose diff cannot be computed (force push) | All three |
+
+When a file that affects every plugin is added outside the plugin directories (for example a shared properties file), add its path to the pattern in the workflow.
+
+The job summary lists the changed files and the plugins it built.
+Each built jar is uploaded as its own workflow artifact (`lexxpluss_tools.jar`, `lexxpluss.jar`, `lexxpluss_importer.jar`), not zipped.
+These artifacts are build output for review, not releases.
+
+The ivy cache is kept between runs, keyed on `tools/josm-env.sh`. Only a successful run saves it, and a pull request can restore the one saved on `master`. Without the cache, a run downloads Error Prone and the other ivy dependencies again (15-20 minutes locally).
+
 ## Install for testing
 
 ```sh
