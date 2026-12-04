@@ -74,8 +74,8 @@ jobs:
 
       # Both drafts would copy the same latest release. Publishing the
       # second would then put back the old jar of the first one's plugin.
-      # A release that already has this tag would be deleted by the cleanup
-      # in the last step, which assumes this run made it.
+      # A tag that already has a release was released before: its version
+      # must be bumped.
       - name: Refuse to make a second draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -198,7 +198,7 @@ jobs:
           case "$created $state" in
             "true true 3") exit 0 ;;
             *" false "*)
-              echo "::error::The release $TAG is not a draft, so this run did not make it. Check it on the Releases page."
+              echo "::error::The release $TAG is not a draft, so this run did not make it. Do not delete it: check it on the Releases page."
               exit 1 ;;
           esac
           if gh release delete "$TAG" --yes; then

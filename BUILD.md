@@ -110,6 +110,8 @@ It fails without leaving a draft when:
 When the upload of a jar fails, the job deletes the partial draft and keeps the tag. Re-run the failed job.
 If the error says the draft could not be deleted, delete only the draft (`gh release delete <tag> --yes`, without `--cleanup-tag`) and re-run the job.
 If the error says the release could not be read, check it on the Releases page: the draft may be complete or partial.
+If the error says no draft was made, re-run the job.
+If the error says the release is not a draft, do not delete it: another release with this tag was published. Check it on the Releases page.
 
 A draft holds the jars of the release that was latest when it was made.
 Two drafts would copy the same latest release, so publishing the second would put back the first one's old jar.
