@@ -162,7 +162,7 @@ public class LexxPlussExporter extends OsmExporter {
     }
 
     // Puts X_image/Y_image on every node and the transform tags on the transform matrix way.
-    // If the transform or the rescaling fails, it logs a warning and returns; the file is saved without them.
+    // If the transform or the rescaling fails, it logs a warning and returns. The tags already put stay as they are.
     // The caller must hold the dataset update.
     private void putImageCoordinates(DataSet dataSet, TagMap tags, PicLayerAbstract picLayer, Image image,
             AffineTransform transform, EastNorth imagePosition, EastNorth center,
