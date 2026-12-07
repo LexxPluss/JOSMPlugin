@@ -149,7 +149,6 @@ public class LexxPlussExporter extends OsmExporter {
         // 保存するレイヤーのデータセットを取得
         DataSet dataSet = layer.getDataSet();
         //System.out.println("dataSet Count=" + dataSet.getNodes().size());
-        //dataSet.lock();
         dataSet.beginUpdate();
         try {
             putImageCoordinates(dataSet, tags, picLayer, image, transform, imagePosition, center,
@@ -158,9 +157,8 @@ public class LexxPlussExporter extends OsmExporter {
             // An update left open keeps the write lock and holds back dataset events (IOP-3786).
             dataSet.endUpdate();
         }
-        //dataSet.unlock();
         // 基底クラスのファイル保存メソッドを実行する
-        writeDataSet(file, layer.getDataSet());
+        writeDataSet(file, dataSet);
     }
 
     // Puts X_image/Y_image on every node and the transform tags on the transform matrix way.
@@ -212,7 +210,6 @@ public class LexxPlussExporter extends OsmExporter {
             
         } catch (NoninvertibleTransformException e) {
             Logging.log(Level.WARNING, "Could not inverseTransform.", e);
-            // 通常のOSM保存処理を実行させる
             return;
         }
         // スケール調整
@@ -260,7 +257,6 @@ public class LexxPlussExporter extends OsmExporter {
             }
         } catch (Exception e) {
             Logging.log(Level.WARNING, "Could not rescaling.", e);
-            // 通常のOSM保存処理を実行させる
             return;
         }
         updateTransformMatrixWay(dataSet, tags);
