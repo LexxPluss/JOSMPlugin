@@ -149,10 +149,14 @@ public class LexxPlussExporter extends OsmExporter {
         // 保存するレイヤーのデータセットを取得
         DataSet dataSet = layer.getDataSet();
         //System.out.println("dataSet Count=" + dataSet.getNodes().size());
+        // スケール補正値
+        double initialImageScale = getInitialImageScale(picLayer);
+        double scaleX = (100.0 * getMetersPerEasting(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_x);
+        double scaleY = (100.0 * getMetersPerNorthing(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_y);
         dataSet.beginUpdate();
         try {
-            putImageCoordinates(dataSet, tags, picLayer, image, transform, imagePosition, center,
-                    pixel_per_en_x, pixel_per_en_y, pic_offset_x, pic_offset_y);
+            putImageCoordinates(dataSet, tags, image, transform, center,
+                    pixel_per_en_x, pixel_per_en_y, pic_offset_x, pic_offset_y, scaleX, scaleY);
         } finally {
             // An update left open keeps the write lock and holds back dataset events (IOP-3786).
             dataSet.endUpdate();
@@ -164,15 +168,15 @@ public class LexxPlussExporter extends OsmExporter {
     // Puts X_image/Y_image on every node and the transform tags on the transform matrix way.
     // If the transform or the rescaling fails, it logs a warning and returns. The tags already put stay as they are.
     // The caller must hold the dataset update.
-    private void putImageCoordinates(DataSet dataSet, TagMap tags, PicLayerAbstract picLayer, Image image,
-            AffineTransform transform, EastNorth imagePosition, EastNorth center,
-            double pixel_per_en_x, double pixel_per_en_y, double pic_offset_x, double pic_offset_y) {
+    private void putImageCoordinates(DataSet dataSet, TagMap tags, Image image,
+            AffineTransform transform, EastNorth center,
+            double pixel_per_en_x, double pixel_per_en_y, double pic_offset_x, double pic_offset_y,
+            double scaleX, double scaleY) {
         List<Node> nodes = new ArrayList<Node>(dataSet.getNodes());
         double[] srcPts = new double[nodes.size() * 2];
         double[] dstPts = new double[srcPts.length];
         // 座標変換準備
         int ofs = 0;
-        double initialImageScale = getInitialImageScale(picLayer);
         for (Node node : nodes) {
             EastNorth pos = node.getEastNorth();
             srcPts[ofs * 2] = (pos.east() - center.east()) * pixel_per_en_x;
@@ -220,9 +224,6 @@ public class LexxPlussExporter extends OsmExporter {
             // 画像半縦幅、半横幅
             double hw = image.getWidth(null) / 2.0;
             double hh = image.getHeight(null) / 2.0;
-            // スケール補正値
-            double scaleX = (100.0 * getMetersPerEasting(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_x);
-            double scaleY = (100.0 * getMetersPerNorthing(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_y);
             // System.out.println("scaleX=" + scaleX);
             // System.out.println("scaleY=" + scaleY);
 
