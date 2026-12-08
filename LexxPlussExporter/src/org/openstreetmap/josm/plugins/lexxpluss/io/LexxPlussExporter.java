@@ -225,13 +225,9 @@ public class LexxPlussExporter extends OsmExporter {
         // スケール調整
         ofs = 0;
         try {
-            // System.out.println("getMetersPerEasting=" + getMetersPerEasting(picLayer, imagePosition));
-            // System.out.println("getMetersPerNorthing=" + getMetersPerNorthing(picLayer, imagePosition));
             // 画像半縦幅、半横幅
             double hw = image.getWidth(null) / 2.0;
             double hh = image.getHeight(null) / 2.0;
-            // System.out.println("scaleX=" + scaleX);
-            // System.out.println("scaleY=" + scaleY);
 
             tags.put("hw", Double.valueOf(hw).toString());
             tags.put("hh", Double.valueOf(hh).toString());
