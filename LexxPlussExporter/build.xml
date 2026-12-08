@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <project name="lexxpluss" default="dist" basedir="." xmlns:ivy="antlib:org.apache.ivy.ant">
 
+    <!-- Pinned so that a newer build-common.xml default does not change the target. -->
+    <property name="java.lang.version" value="17"/>
+    <property name="plugin.minimum.java.version" value="${java.lang.version}"/>
+
     <!-- enter the SVN commit message -->
     <property name="commit.message" value="Commit message"/>
     <!-- enter the *lowest* JOSM version this plugin is currently compatible with -->

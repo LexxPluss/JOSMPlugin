@@ -17,5 +17,5 @@ JOSM-LexxPluss Exporterにて作成したファイルを、他のエディタで
 この時、すでに緯度経度の情報がある頂点はそのまま読み込まれ、緯度経度の情報がないものは、ピクセル座標からの変換が行われる。
 
 #### ビルド方法、josmビルド環境構築
-[JOSM-LexxPluss Exporter](../LexxPlussExporter/README.md)を参照。
+リポジトリ直下の [BUILD.md](../BUILD.md) を参照（JDK 17 以上が必要）。
 
