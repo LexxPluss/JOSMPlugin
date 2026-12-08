@@ -155,8 +155,8 @@ public class LexxPlussExporter extends OsmExporter {
         // The lookups return NaN when reading the PicLayer members by reflection fails.
         // A NaN scale would put NaN in every X_image/Y_image, so the save stops before the dataset changes (IOP-3787).
         if (!Double.isFinite(scaleX) || !Double.isFinite(scaleY)) {
-            throw new IOException(tr("Could not read the image scale from PicLayer, so the file was not saved."
-                    + " This PicLayer version may not be supported. scaleX={0}, scaleY={1}", scaleX, scaleY));
+            throw new IOException(tr("The image scale is not a finite number (scaleX={0}, scaleY={1}), so the file was not saved."
+                    + " The PicLayer version may not be supported; see the log for details.", scaleX, scaleY));
         }
         dataSet.beginUpdate();
         try {
