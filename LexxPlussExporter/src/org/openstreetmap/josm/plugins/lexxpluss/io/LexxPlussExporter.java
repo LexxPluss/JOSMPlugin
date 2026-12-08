@@ -153,6 +153,12 @@ public class LexxPlussExporter extends OsmExporter {
         double initialImageScale = getInitialImageScale(picLayer);
         double scaleX = (100.0 * getMetersPerEasting(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_x);
         double scaleY = (100.0 * getMetersPerNorthing(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_y);
+        // The lookups return NaN when the PicLayer members they read by reflection are missing.
+        // A NaN scale would put NaN in every X_image/Y_image, so the save stops before the dataset changes (IOP-3787).
+        if (!Double.isFinite(scaleX) || !Double.isFinite(scaleY)) {
+            throw new IOException(tr("Could not read the image scale from PicLayer, so the file was not saved."
+                    + " This PicLayer version may not be supported. scaleX={0}, scaleY={1}", scaleX, scaleY));
+        }
         dataSet.beginUpdate();
         try {
             putImageCoordinates(dataSet, tags, image, transform, center,
