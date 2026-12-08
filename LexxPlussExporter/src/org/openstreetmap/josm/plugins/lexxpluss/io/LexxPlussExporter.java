@@ -13,7 +13,6 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -153,7 +152,7 @@ public class LexxPlussExporter extends OsmExporter {
         double initialImageScale = getInitialImageScale(picLayer);
         double scaleX = (100.0 * getMetersPerEasting(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_x);
         double scaleY = (100.0 * getMetersPerNorthing(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_y);
-        // The lookups return NaN when the PicLayer members they read by reflection are missing.
+        // The lookups return NaN when reading the PicLayer members by reflection fails.
         // A NaN scale would put NaN in every X_image/Y_image, so the save stops before the dataset changes (IOP-3787).
         if (!Double.isFinite(scaleX) || !Double.isFinite(scaleY)) {
             throw new IOException(tr("Could not read the image scale from PicLayer, so the file was not saved."
@@ -377,7 +376,7 @@ public class LexxPlussExporter extends OsmExporter {
             f.setAccessible(true);
             r = (double)f.get(picLayer);
         }
-        catch (NoSuchFieldException | IllegalAccessException e) {
+        catch (ReflectiveOperationException | RuntimeException e) {
             Logging.log(Level.WARNING, "Could not get PicLayerAbstract.initialImageScale.", e);
         }
         return r;
@@ -399,7 +398,7 @@ public class LexxPlussExporter extends OsmExporter {
             m.setAccessible(true);
             r = (double)m.invoke(picLayer, en); 
         }
-        catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
+        catch (ReflectiveOperationException | RuntimeException e) {
             Logging.log(Level.WARNING, "Could not invoke PicLayerAbstract.getMetersPerEasting.", e);
         }
         return r;
@@ -421,7 +420,7 @@ public class LexxPlussExporter extends OsmExporter {
             m.setAccessible(true);
             r = (double)m.invoke(picLayer, en); 
         }
-        catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
+        catch (ReflectiveOperationException | RuntimeException e) {
             Logging.log(Level.WARNING, "Could not invoke PicLayerAbstract.getMetersPerNorthing.", e);
         }
         return r;
