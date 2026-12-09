@@ -11,3 +11,4 @@ with a new one and link both.
 | [0002](0002-readers-pick-the-exported-matrix-way.md) | Readers pick the transform matrix way that the exporter keeps | Accepted |
 | [0003](0003-target-java-17.md) | Target Java 17 in all three plugins | Accepted |
 | [0004](0004-guard-java-with-minimum-java-version.md) | Guard the Java requirement with the minimum Java version, not the minimum JOSM version | Accepted |
+| [0005](0005-release-per-plugin-and-copy-the-others.md) | Release one plugin per tag, and copy the other two jars into the release | Accepted |

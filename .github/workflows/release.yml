@@ -1,0 +1,209 @@
+name: release
+
+# Builds the plugin a release tag names, and makes a draft release that
+# holds all three jars (IOP-3797). JOSM's plugin list downloads all three
+# from releases/latest, so the two plugins the tag does not name are
+# copied unchanged from the latest release. A maintainer publishes the
+# draft; BUILD.md "Release" describes the procedure.
+on:
+  push:
+    tags:
+      - 'lexxpluss_tools/v*'
+      - 'LexxPlussExporter/v*'
+      - 'LexxPlussImporter/v*'
+
+permissions:
+  contents: read
+
+# Two runs at once would both pass the check for an open draft.
+# GitHub keeps one pending run per group: a third tag pushed while one
+# run is going cancels the second tag's pending run.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    # The first ivy resolve against josm-nexus takes 15-20 minutes.
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    # GH_TOKEN can write releases, so only the steps that call gh get it.
+    # The build runs third-party code (ivy dependencies, Error Prone).
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # The full history tells whether the tagged commit is on master.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A tag on a branch would release code that was not reviewed.
+      - name: Read the tag
+        id: tag
+        run: |
+          git rev-parse --verify --quiet origin/master > /dev/null || { echo "::error::origin/master was not fetched"; exit 1; }
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::The tagged commit $GITHUB_SHA is not on master. Tag a commit on master."
+            exit 1
+          fi
+          plugin=${TAG%%/*}
+          version=${TAG#*/v}
+          case $plugin in
+            lexxpluss_tools) jar=lexxpluss_tools.jar ;;
+            LexxPlussExporter) jar=lexxpluss.jar ;;
+            LexxPlussImporter) jar=lexxpluss_importer.jar ;;
+            *) echo "::error::Unknown plugin in tag $TAG"; exit 1 ;;
+          esac
+          prop() { sed -n "s/.*<property name=\"$1\" value=\"\([^\"]*\)\".*/\1/p" "$plugin/build.xml"; }
+          build_version=$(prop plugin.version)
+          java=$(prop java.lang.version)
+          if [ "$version" != "$build_version" ]; then
+            echo "::error::Tag $TAG names version $version, but $plugin/build.xml has plugin.version $build_version"
+            exit 1
+          fi
+          [ -n "$java" ] || { echo "::error::No java.lang.version in $plugin/build.xml"; exit 1; }
+          {
+            echo "plugin=$plugin"
+            echo "version=$version"
+            echo "jar=$jar"
+            echo "java=$java"
+          } >> "$GITHUB_OUTPUT"
+
+      # Both drafts would copy the same latest release. Publishing the
+      # second would then put back the old jar of the first one's plugin.
+      # A tag that already has a release was released before: its version
+      # must be bumped.
+      - name: Refuse to make a second draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          drafts=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')
+          if [ -n "$drafts" ]; then
+            echo "::error::Publish or delete the open draft release first: $drafts"
+            exit 1
+          fi
+          if out=$(gh release view "$TAG" --json tagName 2>&1); then
+            echo "::error::A release for $TAG already exists. Do not delete it: bump plugin.version and tag the new version."
+            exit 1
+          fi
+          case $out in
+            *"release not found"*) ;;
+            *) echo "::error::Could not check for a release $TAG: $out"; exit 1 ;;
+          esac
+
+      # The release keeps the other two jars of the latest release. The
+      # tagged plugin's jar there tells whether its version was bumped.
+      - name: Download the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JAR: ${{ steps.tag.outputs.jar }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          dir=$RUNNER_TEMP/jars
+          mkdir "$dir"
+          latest=$(gh release view --json tagName --jq .tagName)
+          gh release download "$latest" --dir "$dir" \
+            --pattern lexxpluss_tools.jar --pattern lexxpluss.jar --pattern lexxpluss_importer.jar
+          for j in lexxpluss_tools.jar lexxpluss.jar lexxpluss_importer.jar; do
+            tools/check-jar "$dir/$j" > /dev/null
+          done
+          released=$(tools/check-jar "$dir/$JAR")
+          newest=$(printf '%s\n%s\n' "$released" "$VERSION" | sort -V | tail -n 1)
+          if [ "$VERSION" = "$released" ] || [ "$newest" != "$VERSION" ]; then
+            echo "::error::$JAR in $latest is version $released; bump plugin.version above it before tagging"
+            exit 1
+          fi
+          {
+            echo "dir=$dir"
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+
+      # Set in a step: the runner context is not available in jobs.<id>.env.
+      - name: Set the JOSM tree path
+        run: echo "JOSM_TREE=$RUNNER_TEMP/josm" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install ant
+        run: command -v ant || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ant; }
+
+      # Versions are pinned in tools/josm-env.sh.
+      - name: Create the JOSM tree
+        run: tools/setup-josm-tree.sh
+
+      # The cache build.yml saves on master. A tag run cannot save a cache
+      # that later runs on master could use, so this job only restores.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.JOSM_TREE }}/.ant-home
+          key: josm-ivy-${{ runner.os }}-${{ hashFiles('tools/josm-env.sh') }}
+          restore-keys: josm-ivy-${{ runner.os }}-
+
+      - name: Build ${{ steps.tag.outputs.plugin }}
+        run: tools/josm-ant "$PLUGIN" clean dist
+        env:
+          PLUGIN: ${{ steps.tag.outputs.plugin }}
+
+      # Replaces the tagged plugin's jar from the latest release.
+      - name: Check the built jar
+        env:
+          JAR: ${{ steps.tag.outputs.jar }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          JAVA: ${{ steps.tag.outputs.java }}
+          DIR: ${{ steps.latest.outputs.dir }}
+        run: |
+          tools/check-jar "$JOSM_TREE/dist/$JAR" --version "$VERSION" --java "$JAVA"
+          cp "$JOSM_TREE/dist/$JAR" "$DIR/$JAR"
+
+      # The same version lines as the releases made by hand, read from the
+      # jars that the release holds.
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLUGIN: ${{ steps.tag.outputs.plugin }}
+          DIR: ${{ steps.latest.outputs.dir }}
+          LATEST: ${{ steps.latest.outputs.latest }}
+        run: |
+          body=$RUNNER_TEMP/body.md
+          {
+            for p in lexxpluss_tools:lexxpluss_tools.jar LexxPlussExporter:lexxpluss.jar LexxPlussImporter:lexxpluss_importer.jar; do
+              echo "${p%%:*}: v$(tools/check-jar "$DIR/${p#*:}")"
+            done
+            echo
+            echo "Built from this tag: $PLUGIN. The other two jars are copied unchanged from $LATEST."
+          } > "$body"
+          cat "$body" >> "$GITHUB_STEP_SUMMARY"
+          # gh creates the draft before it uploads the jars, so a failed
+          # upload leaves a draft without all three. Remove it; keep the tag.
+          created=true
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes-file "$body" --generate-notes --notes-start-tag "$LATEST" \
+            "$DIR/lexxpluss_tools.jar" "$DIR/lexxpluss.jar" "$DIR/lexxpluss_importer.jar" || created=false
+          # A failed read is not a missing draft or jar: leave the release for a person to check.
+          if ! state=$(gh release view "$TAG" --json isDraft,assets \
+            --jq '"\(.isDraft) \([.assets[] | select(.state == "uploaded")] | length)"' 2>&1); then
+            case $state in
+              *"release not found"*) echo "::error::No draft release was made. Re-run this job." ;;
+              *) echo "::error::Could not read the release $TAG: $state. Check it on the Releases page." ;;
+            esac
+            exit 1
+          fi
+          case "$created $state" in
+            "true true 3") exit 0 ;;
+            *" false "*)
+              echo "::error::The release $TAG is not a draft, so this run did not make it. Do not delete it: check it on the Releases page."
+              exit 1 ;;
+          esac
+          if gh release delete "$TAG" --yes; then
+            echo "::error::The draft release did not get all three uploaded jars ($state), so it was deleted. Re-run this job."
+          else
+            echo "::error::The draft release did not get all three uploaded jars ($state), and it could not be deleted. Delete the draft and keep the tag, then re-run this job."
+          fi
+          exit 1
