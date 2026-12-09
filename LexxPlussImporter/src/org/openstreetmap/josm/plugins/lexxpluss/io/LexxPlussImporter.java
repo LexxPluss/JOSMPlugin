@@ -29,7 +29,6 @@ public class LexxPlussImporter extends OsmImporter {
 	{
 		// Use our filter
 		super(FILE_FILTER_LEXX);
-		m_reader = new LexxPlussReader();
 	}
 	
 	
@@ -43,6 +42,9 @@ public class LexxPlussImporter extends OsmImporter {
     @Override
     public void importData(File file, ProgressMonitor progressMonitor) throws IOException, IllegalDataException
     {
+    	// JOSM registers one importer for every File > Open. A reused OsmReader keeps the previous
+    	// file's primitives, so the next parse fails with DataIntegrityProblemException.
+    	m_reader = new LexxPlussReader();
     	// try to get transform info first
     	try (InputStream in = Compression.getUncompressedFileInputStream(file)) {
     		m_reader.readTransformInfo(in);
