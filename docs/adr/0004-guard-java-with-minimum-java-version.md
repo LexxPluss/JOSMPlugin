@@ -7,7 +7,7 @@
 
 ## Context
 
-ADR 0001 makes the plugins Java 17 bytecode. A JOSM running on Java 11
+ADR 0003 makes the plugins Java 17 bytecode. A JOSM running on Java 11
 cannot load them. The plugin manifest can say this in two ways:
 `Plugin-Mainversion` (the minimum JOSM revision) and
 `Plugin-Minimum-Java-Version`.
