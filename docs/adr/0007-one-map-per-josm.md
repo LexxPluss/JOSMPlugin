@@ -36,7 +36,8 @@ LexxConfig 8aa1351b. It loads `suzuka.osm`, writes it back and compares the resu
 - With the guard of lexxpluss_tools registered on JOSM's layer manager (headless, no GUI): a second
   map added while the first was open was removed. After the first map was closed, the counters were
   0, and `suzuka.osm` opened next was written back with 0 lines changed. A new empty data layer
-  added while the first map was open was removed too.
+  added while the first map was open was kept, and a layer with one node and no associated file was
+  removed.
 - Loading JOSM's map paint styles after the last map was closed moved the node counter to -3. A
   small file with nodes -1 and -2 opened next was written back as -4 and -5. With the counters set
   back after the style load, it was written back as -1 and -2.
@@ -54,11 +55,13 @@ None of this was checked in the JOSM GUI.
   new elements would then get ids that the open map already uses.
 - When a data layer is added, the counters move below every id in it. A reset can run after a file
   was read and before its layer was added, and new elements must not reuse the ids of that file.
-- While an OSM data layer is open, a second one is not kept. It is removed, and the user is told to
-  close the open data layer first. This covers every way a data layer is added (open, open location,
-  SFTP, drag and drop, session file, new layer, copied layer, layer converted from GPX). JOSM does not
-  mark all data layers that come from a file (a map from a URL or inside a session file has no
-  associated file), so the guard does not tell them apart.
+- While an OSM data layer is open, a second one that has data is not kept. It is removed, and the
+  user is told to close the open data layer first. This covers every way a data layer with data is
+  added (open, open location, SFTP, drag and drop, session file, copied layer, layer converted from
+  GPX). JOSM does not mark all data layers that come from a file (a map from a URL or inside a session
+  file has no associated file), so the guard tells them apart by their content, not by their file.
+- An empty data layer is kept: it has no ids to keep. JOSM adds one before it downloads into a new
+  layer, and removing it would merge the download into the open map.
 - If the counters cannot be set back, no further data layer is kept until JOSM restarts. The ids are
   not renumbered without notice.
 - To copy elements between two maps, the user runs a second JOSM. Copy and paste go through the
@@ -98,6 +101,8 @@ Negative / trade-offs:
 - Converting a GPX layer to a data layer while a map is open loses both: JOSM removes the GPX layer,
   and the guard removes the converted one. A GPX file can be opened again; a track recorded in JOSM
   and not saved is lost.
+- A session file with two data layers opens with the first one only. The second one can be read only
+  by unpacking the session file.
 - The guard is in lexxpluss_tools. A user who has the other plugins but not lexxpluss_tools gets no
   guard.
 
@@ -136,7 +141,7 @@ while no element was deleted, because a deletion moves the positions of the elem
 マップは1つの JOSM で1つだけ開けるようにする。JOSM の id 生成器はプロセス全体で共有され、下がる一方なので、2つ目に開いたマップは id が振り直される。
 地図データのレイヤが1つも無いときは id 生成器を 0 に戻し、次に開くマップがファイルの id を保てるようにする。描画スタイルの読み込みなど、レイヤが無い間に JOSM が id を使ったときも戻す。
 レイヤが加わったときは、そのレイヤの id より下までカウンタを進める（読み込み中のリセットで id が重複しないように）。
-レイヤがあるときに2つ目のデータレイヤ（新規・コピー・GPX からの変換も含む）が加わったら取り除き、先に閉じるよう伝える。URL やセッションから読んだマップは元ファイルを持たないので、出所では区別しない。
+レイヤがあるときに中身のある2つ目のデータレイヤ（コピー・GPX からの変換も含む）が加わったら取り除き、先に閉じるよう伝える。URL やセッションから読んだマップは元ファイルを持たないので、元ファイルではなく中身で区別する。空のレイヤは id を持たず、新しいレイヤへのダウンロードが使うので残す。
 0 に戻せなかったときは、JOSM を再起動するまで次のデータレイヤを受け付けない。マップ間のコピーは JOSM を2つ起動して行う。
 レビューでは、タグ・位置・参照先が同じまま自分の id だけ変わった要素を「id だけの変更」とみなし、編集のやり直しを求める。参照先が別の要素に替わったものは本当の変更。
-代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。JOSM の private フィールドに依存する。
+代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。データレイヤが2つあるセッションは1つ目だけ開く。JOSM の private フィールドに依存する。
