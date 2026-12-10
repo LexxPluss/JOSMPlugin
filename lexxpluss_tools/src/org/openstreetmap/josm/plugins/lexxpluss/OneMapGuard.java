@@ -115,8 +115,11 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
                     .mapToLong(OsmPrimitive::getUniqueId)
                     .min()
                     .ifPresent(min -> {
-                        if (min < generator.currentUniqueId()) {
-                            generator.advanceUniqueId(min);
+                        // Same lock as AbstractReader, which advances the counter while another file is read.
+                        synchronized (type.getDataClass()) {
+                            if (min < generator.currentUniqueId()) {
+                                generator.advanceUniqueId(min);
+                            }
                         }
                     });
         }
