@@ -37,7 +37,8 @@ public class OneMapGuard implements LayerChangeListener {
     private boolean countersStale;
 
     /**
-     * Registers the guard and sets the id counters back to 0 if no map is open yet.
+     * Registers the guard. The plugin can be loaded at runtime with a map open: the counters are then reset
+     * when that map is closed.
      */
     public static void install() {
         var guard = new OneMapGuard();
@@ -63,7 +64,7 @@ public class OneMapGuard implements LayerChangeListener {
             return;
         }
         var layer = (OsmDataLayer) e.getAddedLayer();
-        // The open task may still use the layer after this event (zoom, activation), so remove it afterwards.
+        // JOSM hooks the layer up to the map view and makes it active after this event, so remove it afterwards.
         SwingUtilities.invokeLater(() -> {
             if (MainApplication.getLayerManager().containsLayer(layer)) {
                 MainApplication.getLayerManager().removeLayer(layer);
@@ -90,7 +91,6 @@ public class OneMapGuard implements LayerChangeListener {
 
     @Override
     public void layerOrderChanged(LayerOrderChangeEvent e) {
-        // Order does not matter.
     }
 
     private static int dataLayerCount() {
@@ -109,11 +109,10 @@ public class OneMapGuard implements LayerChangeListener {
             for (OsmPrimitiveType type : OsmPrimitiveType.dataValues()) {
                 ((AtomicLong) idCounter.get(type.getIdGenerator())).set(0);
             }
-            countersStale = false;
         } catch (ReflectiveOperationException | RuntimeException ex) {
-            countersStale = !countersAtZero();
             Logging.log(Level.WARNING, "Could not reset the primitive id counters.", ex);
         }
+        countersStale = !countersAtZero();
     }
 
     private static boolean countersAtZero() {
