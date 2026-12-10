@@ -1,0 +1,127 @@
+/**
+ * Copyright (c) 2026, LexxPluss Inc.
+ * All rights reserved.
+ * License: GPL. For details, see LICENSE file.
+ */
+
+package org.openstreetmap.josm.plugins.lexxpluss;
+
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+
+import javax.swing.SwingUtilities;
+
+import org.openstreetmap.josm.data.osm.OsmPrimitiveType;
+import org.openstreetmap.josm.data.osm.UniqueIdGenerator;
+import org.openstreetmap.josm.gui.MainApplication;
+import org.openstreetmap.josm.gui.Notification;
+import org.openstreetmap.josm.gui.layer.LayerManager.LayerAddEvent;
+import org.openstreetmap.josm.gui.layer.LayerManager.LayerChangeListener;
+import org.openstreetmap.josm.gui.layer.LayerManager.LayerOrderChangeEvent;
+import org.openstreetmap.josm.gui.layer.LayerManager.LayerRemoveEvent;
+import org.openstreetmap.josm.gui.layer.OsmDataLayer;
+import org.openstreetmap.josm.tools.ImageProvider;
+import org.openstreetmap.josm.tools.Logging;
+
+/**
+ * Keeps one OSM data layer per JOSM, so that a map keeps the ids in its file
+ * (docs/adr/0007-one-map-per-josm.md).
+ * JOSM keeps a negative id on load only if it is below its id counter, and the counter never goes back.
+ */
+public class OneMapGuard implements LayerChangeListener {
+
+    /**
+     * Set when the counters could not be set back to 0. Every later map would be renumbered, so none is kept.
+     */
+    private boolean countersStale;
+
+    /**
+     * Registers the guard and sets the id counters back to 0 if no map is open yet.
+     */
+    public static void install() {
+        var guard = new OneMapGuard();
+        if (dataLayerCount() == 0) {
+            guard.resetIdCounters();
+        }
+        MainApplication.getLayerManager().addLayerChangeListener(guard);
+    }
+
+    @Override
+    public void layerAdded(LayerAddEvent e) {
+        if (!(e.getAddedLayer() instanceof OsmDataLayer)) {
+            return;
+        }
+        String reason;
+        if (dataLayerCount() > 1) {
+            reason = "Close the open map before you open another one."
+                    + " A second map in the same JOSM gets new ids, which show up in the map diff."
+                    + " To copy between maps, start a second JOSM.";
+        } else if (countersStale) {
+            reason = "Restart JOSM before you open a map. The ids of the map would be renumbered.";
+        } else {
+            return;
+        }
+        var layer = (OsmDataLayer) e.getAddedLayer();
+        // The open task may still use the layer after this event (zoom, activation), so remove it afterwards.
+        SwingUtilities.invokeLater(() -> {
+            if (MainApplication.getLayerManager().containsLayer(layer)) {
+                MainApplication.getLayerManager().removeLayer(layer);
+            }
+            new Notification(layer.getName() + " was not opened. " + reason)
+                    .setIcon(ImageProvider.get("data/error"))
+                    .setDuration(Notification.TIME_LONG)
+                    .show();
+        });
+    }
+
+    @Override
+    public void layerRemoving(LayerRemoveEvent e) {
+        if (!(e.getRemovedLayer() instanceof OsmDataLayer)) {
+            return;
+        }
+        // The layer is still listed while this event runs, so check after it is gone.
+        SwingUtilities.invokeLater(() -> {
+            if (dataLayerCount() == 0) {
+                resetIdCounters();
+            }
+        });
+    }
+
+    @Override
+    public void layerOrderChanged(LayerOrderChangeEvent e) {
+        // Order does not matter.
+    }
+
+    private static int dataLayerCount() {
+        return MainApplication.getLayerManager().getLayersOfType(OsmDataLayer.class).size();
+    }
+
+    /**
+     * Sets the node, way and relation id counters back to 0. Only safe while no OSM data layer is open:
+     * new primitives would otherwise get ids that an open dataset already uses.
+     */
+    private void resetIdCounters() {
+        try {
+            // JOSM has no API for this. Its own tests reset the same field (ResetUniquePrimitiveIdCounters).
+            Field idCounter = UniqueIdGenerator.class.getDeclaredField("idCounter");
+            idCounter.setAccessible(true);
+            for (OsmPrimitiveType type : OsmPrimitiveType.dataValues()) {
+                ((AtomicLong) idCounter.get(type.getIdGenerator())).set(0);
+            }
+            countersStale = false;
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            countersStale = !countersAtZero();
+            Logging.log(Level.WARNING, "Could not reset the primitive id counters.", ex);
+        }
+    }
+
+    private static boolean countersAtZero() {
+        for (OsmPrimitiveType type : OsmPrimitiveType.dataValues()) {
+            if (type.getIdGenerator().currentUniqueId() != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

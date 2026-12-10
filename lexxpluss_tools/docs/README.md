@@ -18,6 +18,7 @@ Search for and install lexxpluss_tools from the JOSM plugin configuration screen
 8. Conversion of Area to safety area.
 9. Conversion of Area to non-stop area.
 10. Tag checking of LexxPluss specifications.
+11. One map per JOSM, so that a map keeps the ids in its file.
 
 The plugin's functionality automatically sets the Tag and unique ID; manual setting of the Tag is not required.
 
@@ -98,3 +99,11 @@ Validation of the JOSM standard, which is not related to the LexxPluss specifica
 By double-clicking on a node in the Validation windows and selecting Zoom to selection from the View menu, the error node can be displayed.
 
 ![zoomtoselection](images/12jumptoerror.gif)
+
+## One Map per JOSM
+
+JOSM can open only one map at a time. If a map is open, a second map is closed right after it opens, and a notification tells you to close the open map first.
+
+JOSM gives a map new ids when it is opened after another map, even after that map was closed. The new ids show up as changes in the map diff. With one map per JOSM, the ids in the file stay as they are.
+
+To copy elements from one map to another, start a second JOSM, open the other map there, and copy and paste between the two windows.
