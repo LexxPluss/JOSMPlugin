@@ -12,6 +12,8 @@ import java.util.logging.Level;
 
 import javax.swing.SwingUtilities;
 
+import org.openstreetmap.josm.data.osm.DataSet;
+import org.openstreetmap.josm.data.osm.OsmPrimitive;
 import org.openstreetmap.josm.data.osm.OsmPrimitiveType;
 import org.openstreetmap.josm.data.osm.UniqueIdGenerator;
 import org.openstreetmap.josm.gui.MainApplication;
@@ -51,6 +53,9 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
 
     @Override
     public void layerAdded(LayerAddEvent e) {
+        if (e.getAddedLayer() instanceof OsmDataLayer) {
+            keepCountersBelow(((OsmDataLayer) e.getAddedLayer()).getDataSet());
+        }
         // Only a layer read from a file has ids to keep. A new, converted or copied layer is left open.
         if (!(e.getAddedLayer() instanceof OsmDataLayer)
                 || ((OsmDataLayer) e.getAddedLayer()).getAssociatedFile() == null) {
@@ -99,6 +104,25 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
     @Override
     public void mapPaintStyleEntryUpdated(int index) {
         resetIfNoDataLayer();
+    }
+
+    /**
+     * Moves the counters below every id in the dataset. A reset can run while a file is read in the background,
+     * before its layer is added; new elements would then reuse the ids of that file.
+     */
+    private static void keepCountersBelow(DataSet ds) {
+        for (OsmPrimitiveType type : OsmPrimitiveType.dataValues()) {
+            var generator = type.getIdGenerator();
+            ds.allPrimitives().stream()
+                    .filter(p -> p.getType() == type)
+                    .mapToLong(OsmPrimitive::getUniqueId)
+                    .min()
+                    .ifPresent(min -> {
+                        if (min < generator.currentUniqueId()) {
+                            generator.advanceUniqueId(min);
+                        }
+                    });
+        }
     }
 
     private static int dataLayerCount() {
