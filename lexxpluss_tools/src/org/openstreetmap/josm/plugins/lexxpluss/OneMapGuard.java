@@ -81,12 +81,9 @@ public class OneMapGuard implements LayerChangeListener {
         if (!(e.getRemovedLayer() instanceof OsmDataLayer)) {
             return;
         }
-        // The layer is still listed while this event runs, so check after it is gone.
-        SwingUtilities.invokeLater(() -> {
-            if (dataLayerCount() == 0) {
-                resetIdCounters();
-            }
-        });
+        if (dataLayerCount() == 0) {
+            resetIdCounters();
+        }
     }
 
     @Override
