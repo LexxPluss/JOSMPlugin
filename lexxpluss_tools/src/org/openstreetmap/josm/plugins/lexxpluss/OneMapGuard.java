@@ -6,6 +6,7 @@
 
 package org.openstreetmap.josm.plugins.lexxpluss;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
@@ -18,6 +19,7 @@ import org.openstreetmap.josm.data.osm.OsmPrimitiveType;
 import org.openstreetmap.josm.data.osm.UniqueIdGenerator;
 import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.Notification;
+import org.openstreetmap.josm.gui.layer.Layer;
 import org.openstreetmap.josm.gui.layer.LayerManager.LayerAddEvent;
 import org.openstreetmap.josm.gui.layer.LayerManager.LayerChangeListener;
 import org.openstreetmap.josm.gui.layer.LayerManager.LayerOrderChangeEvent;
@@ -25,11 +27,18 @@ import org.openstreetmap.josm.gui.layer.LayerManager.LayerRemoveEvent;
 import org.openstreetmap.josm.gui.layer.OsmDataLayer;
 import org.openstreetmap.josm.gui.mappaint.MapPaintStyles;
 import org.openstreetmap.josm.gui.mappaint.MapPaintStyles.MapPaintStylesUpdateListener;
+import org.openstreetmap.josm.gui.progress.ProgressMonitor;
+import org.openstreetmap.josm.io.IllegalDataException;
+import org.openstreetmap.josm.io.session.OsmDataSessionImporter;
+import org.openstreetmap.josm.io.session.SessionReader;
+import org.openstreetmap.josm.io.session.SessionReader.ImportSupport;
 import org.openstreetmap.josm.tools.ImageProvider;
 import org.openstreetmap.josm.tools.Logging;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 /**
- * Keeps one OSM data layer per JOSM, so that a map keeps the ids in its file
+ * Keeps one map (an OSM data layer with data) per JOSM, so that a map keeps the ids in its file
  * (docs/adr/0007-one-map-per-josm.md).
  * JOSM keeps a negative id on load only if it is below its id counter, and the counter never goes back.
  */
@@ -49,6 +58,30 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
         guard.resetIfNoDataLayer();
         MainApplication.getLayerManager().addLayerChangeListener(guard);
         MapPaintStyles.addMapPaintStylesUpdateListener(guard);
+        SessionReader.registerSessionLayerImporter("osm-data", OneMapSessionImporter.class);
+    }
+
+    /**
+     * Refuses a session file with more than one OSM data layer. JOSM reads all its layers before it adds them,
+     * in reverse order, so the guard would keep a layer whose ids were renumbered.
+     */
+    public static class OneMapSessionImporter extends OsmDataSessionImporter {
+        @Override
+        public Layer load(Element elem, ImportSupport support, ProgressMonitor progressMonitor)
+                throws IOException, IllegalDataException {
+            int dataLayers = 0;
+            for (Node n = elem.getParentNode().getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof Element && "layer".equals(((Element) n).getTagName())
+                        && "osm-data".equals(((Element) n).getAttribute("type"))) {
+                    dataLayers++;
+                }
+            }
+            if (dataLayers > 1) {
+                throw new IllegalDataException("The session has " + dataLayers + " data layers."
+                        + " JOSM can open only one map, because a second map gets new ids.");
+            }
+            return super.load(elem, support, progressMonitor);
+        }
     }
 
     @Override

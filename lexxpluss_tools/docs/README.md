@@ -102,7 +102,7 @@ By double-clicking on a node in the Validation windows and selecting Zoom to sel
 
 ## One Map per JOSM
 
-JOSM can open only one map at a time. If a data layer is open, a second one that has data (a map, a copied layer or a layer converted from GPX) is closed right after it opens, and a notification tells you to close the open data layer first. An empty new layer stays open. Converting a GPX layer while a map is open therefore loses both the GPX layer and the converted layer: open the GPX file again after you close the map. A track recorded in JOSM and not saved is lost, so save it first. A session file with two data layers opens with the first one only.
+JOSM can open only one map at a time. If a data layer is open, a second one that has data (a map, a copied layer or a layer converted from GPX) is closed right after it opens, and a notification tells you to close the open data layer first. An empty new layer stays open. Converting a GPX layer while a map is open therefore loses both the GPX layer and the converted layer: open the GPX file again after you close the map. A track recorded in JOSM and not saved is lost, so save it first. A session file with more than one data layer is refused: JOSM shows an error for each of its data layers and opens none of them.
 
 JOSM gives a map new ids when it is opened after another map, even after that map was closed. The new ids show up as changes in the map diff. With one map per JOSM, the ids in the file stay as they are.
 
