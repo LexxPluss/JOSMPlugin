@@ -50,12 +50,14 @@ public class OneMapGuard implements LayerChangeListener {
 
     @Override
     public void layerAdded(LayerAddEvent e) {
-        if (!(e.getAddedLayer() instanceof OsmDataLayer)) {
+        // Only a layer read from a file has ids to keep. A new, converted or copied layer is left open.
+        if (!(e.getAddedLayer() instanceof OsmDataLayer)
+                || ((OsmDataLayer) e.getAddedLayer()).getAssociatedFile() == null) {
             return;
         }
         String reason;
         if (dataLayerCount() > 1) {
-            reason = "Close the open map before you open another one."
+            reason = "Close the other data layers before you open a map."
                     + " A second map in the same JOSM gets new ids, which show up in the map diff."
                     + " To copy between maps, start a second JOSM.";
         } else if (countersStale) {
