@@ -21,6 +21,8 @@ import org.openstreetmap.josm.gui.layer.LayerManager.LayerChangeListener;
 import org.openstreetmap.josm.gui.layer.LayerManager.LayerOrderChangeEvent;
 import org.openstreetmap.josm.gui.layer.LayerManager.LayerRemoveEvent;
 import org.openstreetmap.josm.gui.layer.OsmDataLayer;
+import org.openstreetmap.josm.gui.mappaint.MapPaintStyles;
+import org.openstreetmap.josm.gui.mappaint.MapPaintStyles.MapPaintStylesUpdateListener;
 import org.openstreetmap.josm.tools.ImageProvider;
 import org.openstreetmap.josm.tools.Logging;
 
@@ -29,12 +31,12 @@ import org.openstreetmap.josm.tools.Logging;
  * (docs/adr/0007-one-map-per-josm.md).
  * JOSM keeps a negative id on load only if it is below its id counter, and the counter never goes back.
  */
-public class OneMapGuard implements LayerChangeListener {
+public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateListener {
 
     /**
      * Set when the counters could not be set back to 0. Every later map would be renumbered, so none is kept.
      */
-    private boolean countersStale;
+    private volatile boolean countersStale;
 
     /**
      * Registers the guard. The plugin can be loaded at runtime with a map open: the counters are then reset
@@ -42,10 +44,9 @@ public class OneMapGuard implements LayerChangeListener {
      */
     public static void install() {
         var guard = new OneMapGuard();
-        if (dataLayerCount() == 0) {
-            guard.resetIdCounters();
-        }
+        guard.resetIfNoDataLayer();
         MainApplication.getLayerManager().addLayerChangeListener(guard);
+        MapPaintStyles.addMapPaintStylesUpdateListener(guard);
     }
 
     @Override
@@ -80,11 +81,8 @@ public class OneMapGuard implements LayerChangeListener {
 
     @Override
     public void layerRemoving(LayerRemoveEvent e) {
-        if (!(e.getRemovedLayer() instanceof OsmDataLayer)) {
-            return;
-        }
-        if (dataLayerCount() == 0) {
-            resetIdCounters();
+        if (e.getRemovedLayer() instanceof OsmDataLayer) {
+            resetIfNoDataLayer();
         }
     }
 
@@ -92,8 +90,25 @@ public class OneMapGuard implements LayerChangeListener {
     public void layerOrderChanged(LayerOrderChangeEvent e) {
     }
 
+    // Loading a map paint style creates primitives (MapCSSStyleSource, DefaultStyles) and so uses up ids.
+    @Override
+    public void mapPaintStylesUpdated() {
+        resetIfNoDataLayer();
+    }
+
+    @Override
+    public void mapPaintStyleEntryUpdated(int index) {
+        resetIfNoDataLayer();
+    }
+
     private static int dataLayerCount() {
         return MainApplication.getLayerManager().getLayersOfType(OsmDataLayer.class).size();
+    }
+
+    private synchronized void resetIfNoDataLayer() {
+        if (dataLayerCount() == 0) {
+            resetIdCounters();
+        }
     }
 
     /**
