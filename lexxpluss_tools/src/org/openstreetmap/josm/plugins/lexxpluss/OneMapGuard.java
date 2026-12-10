@@ -13,6 +13,7 @@ import java.util.logging.Level;
 
 import javax.swing.SwingUtilities;
 
+import org.openstreetmap.josm.actions.SessionSaveAction;
 import org.openstreetmap.josm.data.osm.DataSet;
 import org.openstreetmap.josm.data.osm.OsmPrimitive;
 import org.openstreetmap.josm.data.osm.OsmPrimitiveType;
@@ -77,6 +78,8 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
                 }
             }
             if (dataLayers > 1) {
+                // JOSM still records the file as the current session. Save Session would write it without its maps.
+                support.addPostLayersTask(() -> SessionSaveAction.setCurrentSession(null, false));
                 throw new IllegalDataException("The session has " + dataLayers + " data layers."
                         + " JOSM can open only one map, because a second map gets new ids.");
             }
