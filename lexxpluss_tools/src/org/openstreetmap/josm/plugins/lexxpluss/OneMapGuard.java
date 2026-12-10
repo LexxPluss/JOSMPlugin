@@ -56,8 +56,14 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
         if (!(e.getAddedLayer() instanceof OsmDataLayer)) {
             return;
         }
-        keepCountersBelow(((OsmDataLayer) e.getAddedLayer()).getDataSet());
-        // Every data layer counts: a map from a URL or inside a session file has no associated file.
+        var layer = (OsmDataLayer) e.getAddedLayer();
+        keepCountersBelow(layer.getDataSet());
+        // An empty layer has no ids to keep. JOSM adds one before a download into a new layer;
+        // removing it would merge the download into the open map. The test is the content, not the
+        // associated file, because a map from a URL or inside a session file has no associated file.
+        if (layer.getDataSet().isEmpty()) {
+            return;
+        }
         String reason;
         if (dataLayerCount() > 1) {
             reason = "Close the open data layer before you open another one."
@@ -68,7 +74,6 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
         } else {
             return;
         }
-        var layer = (OsmDataLayer) e.getAddedLayer();
         // JOSM hooks the layer up to the map view and makes it active after this event, so remove it afterwards.
         SwingUtilities.invokeLater(() -> {
             if (MainApplication.getLayerManager().containsLayer(layer)) {
