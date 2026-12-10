@@ -153,14 +153,16 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
                     .mapToLong(OsmPrimitive::getUniqueId)
                     .min()
                     .ifPresent(min -> {
-                        // A file read in the background can move the counter below min between the check and the call.
-                        // JOSM's reader takes no lock per element, so the throw is caught instead.
-                        try {
-                            if (min < generator.currentUniqueId()) {
-                                generator.advanceUniqueId(min);
+                        // AbstractReader takes this lock when it advances the counter after a read, so the two cannot
+                        // interleave. Per element it takes no lock: the counter can drop below min, and then this throws.
+                        synchronized (type.getDataClass()) {
+                            try {
+                                if (min < generator.currentUniqueId()) {
+                                    generator.advanceUniqueId(min);
+                                }
+                            } catch (IllegalArgumentException alreadyBelow) {
+                                Logging.trace(alreadyBelow);
                             }
-                        } catch (IllegalArgumentException alreadyBelow) {
-                            Logging.trace(alreadyBelow);
                         }
                     });
         }
