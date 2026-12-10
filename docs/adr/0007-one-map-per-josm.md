@@ -38,6 +38,9 @@ LexxConfig 8aa1351b. It loads `suzuka.osm`, writes it back and compares the resu
   0, and `suzuka.osm` opened next was written back with 0 lines changed. A new empty data layer
   added while the first map was open was kept, and a layer with one node and no associated file was
   removed.
+- A session file holding two copies of a file with nodes -1 and -2, loaded in JOSM's order: the layer
+  added first had nodes -3 and -4. With the session refused, no layer was added; a session with one
+  of them opened with -1 and -2.
 - Loading JOSM's map paint styles after the last map was closed moved the node counter to -3. A
   small file with nodes -1 and -2 opened next was written back as -4 and -5. With the counters set
   back after the style load, it was written back as -1 and -2.
@@ -60,6 +63,9 @@ None of this was checked in the JOSM GUI.
   added (open, open location, SFTP, drag and drop, session file, copied layer, layer converted from
   GPX). JOSM does not mark all data layers that come from a file (a map from a URL or inside a session
   file has no associated file), so the guard tells them apart by their content, not by their file.
+- A session file with more than one data layer is refused before its data is read. JOSM reads all
+  layers of a session before it adds them, in reverse order, so the layer kept would be the one read
+  last, whose ids were renumbered.
 - An empty data layer is kept: it has no ids to keep. JOSM adds one before it downloads into a new
   layer, and removing it would merge the download into the open map.
 - If the counters cannot be set back, no further data layer is kept until JOSM restarts. The ids are
@@ -101,8 +107,8 @@ Negative / trade-offs:
 - Converting a GPX layer to a data layer while a map is open loses both: JOSM removes the GPX layer,
   and the guard removes the converted one. A GPX file can be opened again; a track recorded in JOSM
   and not saved is lost.
-- A session file with two data layers opens with the first one only. The second one can be read only
-  by unpacking the session file.
+- A session file with more than one data layer cannot be opened in a guarded JOSM. Its data layers can
+  be read only by unpacking the session file.
 - The guard is in lexxpluss_tools. A user who has the other plugins but not lexxpluss_tools gets no
   guard.
 
@@ -144,4 +150,4 @@ while no element was deleted, because a deletion moves the positions of the elem
 レイヤがあるときに中身のある2つ目のデータレイヤ（コピー・GPX からの変換も含む）が加わったら取り除き、先に閉じるよう伝える。URL やセッションから読んだマップは元ファイルを持たないので、元ファイルではなく中身で区別する。空のレイヤは id を持たず、新しいレイヤへのダウンロードが使うので残す。
 0 に戻せなかったときは、JOSM を再起動するまで次のデータレイヤを受け付けない。マップ間のコピーは JOSM を2つ起動して行う。
 レビューでは、タグ・位置・参照先が同じまま自分の id だけ変わった要素を「id だけの変更」とみなし、編集のやり直しを求める。参照先が別の要素に替わったものは本当の変更。
-代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。データレイヤが2つあるセッションは1つ目だけ開く。JOSM の private フィールドに依存する。
+代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。データレイヤが2つ以上あるセッションは開けない（JOSM は読んでから逆順に加えるので、残るのが振り直された方になるため、読む前に拒む）。JOSM の private フィールドに依存する。
