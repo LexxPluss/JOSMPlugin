@@ -35,20 +35,27 @@ LexxConfig 8aa1351b. It loads `suzuka.osm`, writes it back and compares the resu
   another node, that line differed. Masking ids and refs instead hid that change.
 - With the guard of lexxpluss_tools registered on JOSM's layer manager (headless, no GUI): a second
   map added while the first was open was removed. After the first map was closed, the counters were
-  0, and `suzuka.osm` opened next was written back with 0 lines changed.
+  0, and `suzuka.osm` opened next was written back with 0 lines changed. A new empty data layer
+  added while the first map was open was kept.
+- Loading JOSM's map paint styles after the last map was closed moved the node counter to -3. A
+  small file with nodes -1 and -2 opened next was written back as -4 and -5. With the counters set
+  back after the style load, it was written back as -1 and -2.
 
 None of this was checked in the JOSM GUI.
 
 ## Decision
 
 - When no OSM data layer is open, the id counters start again from 0, so the next map keeps the ids
-  in its file. The counters are never set back while a data layer is open, because new elements
-  would then get ids that the open map already uses.
-- While an OSM data layer is open, a second one is not kept. It is removed, and the user is told to
-  close the open map first. This covers every way a data layer is added (open, SFTP, drag and drop,
-  session file, new layer).
-- If the counters cannot be set back, no further data layer is kept until JOSM restarts. The ids are
-  not renumbered without notice.
+  in its file. They are set back again when JOSM uses up ids while no data layer is open, as it does
+  when a map paint style loads. The counters are never set back while a data layer is open, because
+  new elements would then get ids that the open map already uses.
+- While an OSM data layer is open, a data layer read from a file is not kept. It is removed, and the
+  user is told to close the other data layers first. This covers every way a file is loaded (open,
+  SFTP, drag and drop, session file). A data layer that is not read from a file (a new layer, a layer
+  converted from GPX, a copied layer) is kept: it has no ids from a file to lose, and removing a
+  converted layer would lose its data, because JOSM removes the GPX layer it came from.
+- If the counters cannot be set back, no further data layer read from a file is kept until JOSM
+  restarts. The ids are not renumbered without notice.
 - To copy elements between two maps, the user runs a second JOSM. Copy and paste go through the
   system clipboard, and the pasted elements get new ids in the target map.
 - In review, an id-only change is an element whose own id changed while its tags, its position and
@@ -61,8 +68,9 @@ None of this was checked in the JOSM GUI.
 
 - Maps already committed with renumbered ids. They stay as they are.
 - A check in LexxConfig CI that finds id-only changes. The reviewer rule above is manual.
-- Whether JOSM uses up ids at startup, before the first map is opened. If it does, the first map is
-  renumbered too.
+- Other ways in which JOSM uses up ids while no map is open. At startup, JOSM loads the map paint
+  styles before it loads lexxpluss_tools (read from JOSM's source, not checked in the GUI). A way
+  that is not found renumbers the first ids of the next map.
 - Whether Copy and Paste work between two running JOSMs.
 - Both need a check in the JOSM GUI before this record is Accepted.
 
@@ -89,7 +97,8 @@ Negative / trade-offs:
 
 None in the repository: there are no unit tests. The harness above checks the id behaviour. The
 implementation is checked by hand in the JOSM GUI: open a map, close it, open another, save, and
-compare; and try to open a second map while one is open. A reviewer can find id-only changes by
+compare; reload the map paint styles between the two; and try to open a second map while one is
+open. A reviewer can find id-only changes by
 replacing each id with its position in the file in both versions and comparing them. This works
 while no element was deleted, because a deletion moves the positions of the elements after it.
 
@@ -117,7 +126,8 @@ while no element was deleted, because a deletion moves the positions of the elem
 ## 日本語
 
 マップは1つの JOSM で1つだけ開けるようにする。JOSM の id 生成器はプロセス全体で共有され、下がる一方なので、2つ目に開いたマップは id が振り直される。
-地図データのレイヤが1つも無いときは id 生成器を 0 に戻し、次に開くマップがファイルの id を保てるようにする。レイヤがあるときは2つ目を取り除き、先に閉じるよう伝える。
-0 に戻せなかったときは、JOSM を再起動するまで次のマップを受け付けない。マップ間のコピーは JOSM を2つ起動して行う。
+地図データのレイヤが1つも無いときは id 生成器を 0 に戻し、次に開くマップがファイルの id を保てるようにする。描画スタイルの読み込みなど、レイヤが無い間に JOSM が id を使ったときも戻す。
+レイヤがあるときにファイルから読んだレイヤが加わったら取り除き、先に閉じるよう伝える。新規・GPX からの変換・コピーのレイヤはファイルの id を持たないので残す。
+0 に戻せなかったときは、JOSM を再起動するまでファイルからのマップを受け付けない。マップ間のコピーは JOSM を2つ起動して行う。
 レビューでは、タグ・位置・参照先が同じまま自分の id だけ変わった要素を「id だけの変更」とみなし、編集のやり直しを求める。参照先が別の要素に替わったものは本当の変更。
 代償: マップ間のコピーに JOSM がもう1つ要る。JOSM の private フィールドに依存する。
