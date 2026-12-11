@@ -25,6 +25,7 @@ class LexxPlussImportPluginTest {
         new LexxPlussImportPlugin(pluginInformation());
 
         assertTrue(ExtensionFileFilter.getImporters().stream().anyMatch(LexxPlussImporter.class::isInstance));
+        assertTrue(false, "Deliberate failure: shows that a failed test fails the check");
     }
 
     /** Reads the manifest of the built jar, so that the test also covers it. */
