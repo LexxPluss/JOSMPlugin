@@ -48,8 +48,14 @@ done
 # compiles the utilities. 00_core_test_config is an SVN external too.
 if [ ! -d "$tree/core/test/unit" ]; then
     fetch "https://codeload.github.com/JOSM/josm/tar.gz/refs/tags/$JOSM_REV-tested" "$tree/josm-src.tar.gz"
-    tar -xzf "$tree/josm-src.tar.gz" -C "$tree/core" --strip-components=1 --wildcards '*/test/unit/*' '*/test/config/*'
-    rm "$tree/josm-src.tar.gz"
+    # Extracted aside and moved in at the end: a partial core/test after an
+    # interrupted run would pass the check above.
+    rm -rf "$tree/josm-src"
+    mkdir "$tree/josm-src"
+    tar -xzf "$tree/josm-src.tar.gz" -C "$tree/josm-src" --strip-components=1 --wildcards '*/test/unit/*' '*/test/config/*'
+    rm -rf "$tree/core/test"
+    mv "$tree/josm-src/test" "$tree/core/test"
+    rm -r "$tree/josm-src" "$tree/josm-src.tar.gz"
 fi
 [ -e "$tree/plugins/00_core_test_config" ] || ln -s ../core/test/config "$tree/plugins/00_core_test_config"
 
