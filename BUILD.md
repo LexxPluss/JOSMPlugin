@@ -23,7 +23,7 @@ With `plugin.minimum.java.version` set, JOSM on an older Java tells the user to 
 - JDK 17 or later (tested with 21): `sudo apt install openjdk-21-jdk-headless`
   JOSM r19680 and later is Java 17 bytecode, so an older javac cannot compile against it.
 - ant 1.10: `sudo apt install ant`
-- curl. git and svn are not needed for the tree.
+- curl, tar, zip and unzip. git and svn are not needed for the tree.
 - Network access. The first build downloads Error Prone and other tools through ivy, which takes 15-20 minutes. Later builds take seconds. When the JOSM servers are down, the build can fail; retry later.
 
 ## Create the JOSM tree
@@ -41,10 +41,12 @@ The versions come from `tools/josm-env.sh`.
 | Path | Content |
 |---|---|
 | `core/ivy.xml`, `core/ivysettings.xml`, `core/tools/ivy.xml` | From the GitHub mirror `JOSM/josm`, tag `<JOSM_REV>-tested`. These are the only source files `build-common.xml` reads |
-| `core/dist/josm-custom.jar` | `josm-snapshot-<JOSM_REV>.jar`. The plugins compile against it, so JOSM itself is not built |
+| `core/dist/josm-custom.jar` | `josm-snapshot-<JOSM_REV>.jar` with its signature removed. The plugins compile against it, so JOSM itself is not built |
+| `core/test/unit`, `core/test/config` | JOSM's test sources and test preferences, from the same tag. `tools/josm-test` compiles the test utilities into `core/test/build/unit` |
 | `plugins/build-common.xml` | From `JOSM/josm-plugins` at `PLUGINS_COMMIT` |
 | `plugins/00_core_tools` | Symlink to `../core/tools` |
 | `plugins/00_tools/jaxb-ri/lib` | Empty. `build-common.xml` only requires it to exist |
+| `plugins/00_core_test_config` | Symlink to `../core/test/config` |
 | `plugins/<plugin>` | Symlinks to the plugin directories in this repository |
 | `dist/PicLayer.jar` | PicLayer `PICLAYER_VERSION`. `lexxpluss_tools` and `LexxPlussExporter` compile against it |
 | `josm-home/` | A JOSM profile for testing, separate from `~/.josm` |
@@ -70,11 +72,12 @@ The build log shows `Cannot run program "svn"`. `build-common.xml` tries to read
 ## CI
 
 `.github/workflows/build.yml` runs on every pull request, on pushes to `master`, and by hand (`workflow_dispatch`).
-It creates the tree with `tools/setup-josm-tree.sh` and builds with `tools/josm-ant`, so CI uses the versions in `tools/josm-env.sh`.
+It creates the tree with `tools/setup-josm-tree.sh`, builds with `tools/josm-ant` and runs the unit tests with `tools/josm-test`, so CI uses the versions in `tools/josm-env.sh`.
 
-It builds only the plugins whose directory the change touches, so that a jar of an unchanged plugin is not taken for a new version.
+It builds and tests only the plugins whose directory the change touches, so that a jar of an unchanged plugin is not taken for a new version.
+A failed test fails the check.
 
-| Change | Plugins built |
+| Change | Plugins built and tested |
 |---|---|
 | Files under a plugin directory | That plugin |
 | `tools/` or the workflow file | All three |
@@ -86,8 +89,33 @@ When a file that affects every plugin is added outside the plugin directories (f
 The job summary lists the changed files and the plugins it built.
 Each built jar is uploaded as its own workflow artifact (`lexxpluss_tools.jar`, `lexxpluss.jar`, `lexxpluss_importer.jar`), not zipped.
 These artifacts are build output for review, not releases.
+The test counts are in the job summary, and the test reports are uploaded as the artifact `test-reports`.
 
-The ivy cache is kept between runs, keyed on `tools/josm-env.sh`. Only a successful run saves it, and a pull request can restore the one saved on `master`. Without the cache, a run downloads Error Prone and the other ivy dependencies again (15-20 minutes locally).
+The ivy cache is kept between runs, keyed on `tools/josm-env.sh` and the test scripts (`tools/josm-test`, `tools/josm-test-classes.xml`). Only a successful run saves it, and a pull request can restore the one saved on `master`. Without the cache, a run downloads Error Prone and the other ivy dependencies again (15-20 minutes locally).
+
+## Unit tests
+
+Each plugin has unit tests under `<plugin>/test/unit`, run with JUnit 5 and JOSM's test annotations (`@Main`, `@BasicPreferences`, ...).
+For now each plugin has one smoke test: it constructs the plugin class in a headless JOSM and checks what it registers (menu items, validator test, file importer or exporter).
+
+```sh
+tools/josm-test lexxpluss_tools
+tools/josm-test LexxPlussExporter
+tools/josm-test LexxPlussImporter
+```
+
+`tools/josm-test` runs the `test` target of `build-common.xml` and prints the counts, for example `lexxpluss_tools: 1 tests, 0 failures, 0 skipped, 0 aborted`.
+It exits non-zero when a test fails, is skipped or aborted, or when no test ran. The `test` target alone does not fail on a failed test, so do not use `tools/josm-ant <plugin> test` to check the result.
+An aborted test also fails, because JOSM's `@Main` aborts the test (a failed assumption) when JMockit does not work.
+Reports are written to `<tree>/build/<plugin>/test/report/` (plain text and JUnit XML), not into this repository.
+
+The first run takes longer: it builds the plugin, resolves JOSM's test libraries through ivy (about 10 minutes), downloads `ant-junitlauncher` for the installed ant from Maven Central (the Ubuntu ant packages do not include it), and compiles JOSM's test utilities.
+
+Notes for writing tests:
+
+- A test class name must end in `Test`; `build-common.xml` runs only `**/*Test.class`.
+- `@Main` creates empty menus. Call `MainApplication.getMenu().initialize()` first when the plugin changes existing menu items, as JOSM does before it loads plugins.
+- Test data goes in `<plugin>/test/data`. It is on the classpath, and its path is in the system property `josm.test.data`.
 
 ## Install for testing
 

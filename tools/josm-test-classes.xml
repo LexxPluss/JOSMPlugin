@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Compiles the JOSM test utilities that plugin unit tests use
+  (testutils, TestUtils, JOSMFixture) into core/test/build/unit, where
+  build-common.xml puts them on the test classpath.
+  Run through tools/josm-test, which passes -Dtree and -Duser.home.
+-->
+<project name="josm-test-classes" default="compile" xmlns:ivy="antlib:org.apache.ivy.ant">
+    <property name="core" location="${tree}/core"/>
+    <property name="src" location="${core}/test/unit"/>
+    <property name="dest" location="${core}/test/build/unit"/>
+    <!-- The same ivy home as build-common.xml, so that its test target
+         finds the libraries resolved here in the same cache. -->
+    <property name="ivy.home" location="${user.home}/.ant"/>
+
+    <target name="compile">
+        <!-- tools/josm-test runs init-ivy first, which downloads ivy.jar. -->
+        <taskdef resource="org/apache/ivy/ant/antlib.xml" uri="antlib:org.apache.ivy.ant">
+            <classpath><fileset dir="${ivy.home}/lib" includes="*.jar"/></classpath>
+        </taskdef>
+        <ivy:settings file="${core}/ivysettings.xml" id="ivy.core.settings"/>
+        <ivy:resolve settingsRef="ivy.core.settings" file="${core}/ivy.xml" conf="test,jmockit"/>
+        <ivy:cachepath settingsRef="ivy.core.settings" pathid="test.classpath" conf="test,jmockit"/>
+        <mkdir dir="${dest}"/>
+        <!-- Only the entry points are listed. javac compiles the rest of
+             test/unit that they reference, through sourcepath. -->
+        <javac srcdir="${src}" sourcepath="${src}" destdir="${dest}" includeantruntime="false"
+               encoding="UTF-8" release="17" debug="on" nowarn="on">
+            <include name="org/openstreetmap/josm/testutils/**/*.java"/>
+            <include name="org/openstreetmap/josm/TestUtils.java"/>
+            <include name="org/openstreetmap/josm/JOSMFixture.java"/>
+            <classpath>
+                <pathelement location="${core}/dist/josm-custom.jar"/>
+                <path refid="test.classpath"/>
+            </classpath>
+        </javac>
+    </target>
+</project>
