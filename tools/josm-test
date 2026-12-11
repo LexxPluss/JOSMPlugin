@@ -1,0 +1,73 @@
+#!/bin/sh
+# Run one plugin's unit tests against the JOSM tree made by setup-josm-tree.sh.
+# Usage: tools/josm-test <plugin>   e.g. tools/josm-test lexxpluss_tools
+# Env: JOSM_TREE, JOSM_JDK (defaults in tools/josm-env.sh).
+# Exits non-zero when a test fails, is skipped or aborted, or when no test ran.
+set -eu
+. "$(dirname "$0")/josm-env.sh"
+[ $# -eq 1 ] || { echo "usage: josm-test <plugin>" >&2; exit 2; }
+plugin=$1
+[ -d "$repo/$plugin/test/unit" ] || { echo "$plugin has no test/unit" >&2; exit 1; }
+[ -d "$tree/core/test/unit" ] || { echo "$tree has no JOSM test sources: run tools/setup-josm-tree.sh" >&2; exit 1; }
+check_tree_versions
+require_jdk
+
+# build-common.xml runs tests with junitlauncher, which the Ubuntu ant
+# packages do not ship. ant also loads jars from user.home/.ant/lib.
+ant_version=$(ant -version | sed -n 's/.*version \([0-9.]*\).*/\1/p')
+launcher=$tree/.ant-home/.ant/lib/ant-junitlauncher-$ant_version.jar
+if [ ! -s "$launcher" ]; then
+    mkdir -p "$(dirname "$launcher")"
+    curl -sSfL -o "$launcher.part" \
+        "https://repo1.maven.org/maven2/org/apache/ant/ant-junitlauncher/$ant_version/ant-junitlauncher-$ant_version.jar"
+    mv "$launcher.part" "$launcher"
+fi
+
+# JOSM's test utilities are compiled once per tree. The plugin build runs
+# first because it downloads ivy.jar, which josm-test-classes.xml uses.
+if [ ! -d "$tree/core/test/build/unit/org" ]; then
+    "$repo/tools/josm-ant" "$plugin" dist
+    ANT_OPTS="${ANT_OPTS:-} -Duser.home=$tree/.ant-home" \
+        ant -f "$repo/tools/josm-test-classes.xml" -Dtree="$tree"
+fi
+
+# build-common.xml writes test classes and reports under plugin.test.dir,
+# next to the test sources. A directory in the tree that links to the
+# sources keeps that output out of this repository.
+testdir=$tree/build/$plugin/test
+mkdir -p "$testdir"
+ln -sfn "$repo/$plugin/test/unit" "$testdir/unit"
+if [ -d "$repo/$plugin/test/data" ]; then ln -sfn "$repo/$plugin/test/data" "$testdir/data"; fi
+
+# The tests get josm.home as ../00_core_test_config/unit-josm.home,
+# relative to the working directory. From a real directory in
+# <tree>/plugins (not a symlink to this repository) it is in the tree.
+(
+    export JOSM_TREE="$tree"
+    cd "$tree/plugins/00_tools"
+    "$repo/tools/josm-ant" "$plugin" -Dplugin.test.dir="$testdir" test
+)
+
+# build-common.xml does not fail the build when a test fails, and a
+# failed assumption (e.g. JOSM's working-JMockit check in @Main) only
+# aborts the test. The JUnit XML reports are the result. In GitHub
+# Actions the counts also go to the job summary.
+awk '
+    BEGIN { split("tests failures skipped aborted", keys, " "); for (k in keys) sum[keys[k]] = 0 }
+    match($0, /<testsuite [^>]*>/) {
+        tag = substr($0, RSTART, RLENGTH)
+        for (k in keys) {
+            if (match(tag, " " keys[k] "=\"[0-9]+\"")) {
+                v = substr(tag, RSTART, RLENGTH)
+                gsub(/[^0-9]/, "", v)
+                sum[keys[k]] += v
+            }
+        }
+    }
+    END {
+        line = sprintf("%s: %d tests, %d failures, %d skipped, %d aborted", plugin, sum["tests"], sum["failures"], sum["skipped"], sum["aborted"])
+        print line
+        print "- " line >> summary
+        exit (sum["tests"] == 0 || sum["failures"] + sum["skipped"] + sum["aborted"] > 0)
+    }
+' plugin="$plugin" summary="${GITHUB_STEP_SUMMARY:-/dev/null}" /dev/null "$testdir"/report/TEST-*.xml

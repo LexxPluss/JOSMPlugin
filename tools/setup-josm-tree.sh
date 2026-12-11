@@ -33,6 +33,12 @@ for f in ivy.xml ivysettings.xml tools/ivy.xml; do
     fetch "$josm_raw/$f" "$tree/core/$f"
 done
 fetch "https://josm.openstreetmap.de/download/josm-snapshot-$JOSM_REV.jar" "$tree/core/dist/josm-custom.jar"
+# The released jar is signed, and the JVM refuses unsigned test classes in
+# its packages (JOSM's test utilities). A josm-custom.jar built from source
+# is unsigned, so the signature is removed.
+if unzip -l "$tree/core/dist/josm-custom.jar" 'META-INF/*.SF' > /dev/null 2>&1; then
+    zip -q -d "$tree/core/dist/josm-custom.jar" 'META-INF/*.SF' 'META-INF/*.RSA'
+fi
 
 fetch "https://raw.githubusercontent.com/JOSM/josm-plugins/$PLUGINS_COMMIT/build-common.xml" \
     "$tree/plugins/build-common.xml"
@@ -44,6 +50,16 @@ for p in lexxpluss_tools LexxPlussExporter LexxPlussImporter; do
     [ -e "$tree/plugins/$p" ] || ln -s "$repo/$p" "$tree/plugins/$p"
     check_plugin_link "$p"
 done
+
+# Unit tests need JOSM's test utilities, which are not released as a jar
+# for a fixed revision, and the test preferences template. tools/josm-test
+# compiles the utilities. 00_core_test_config is an SVN external too.
+if [ ! -d "$tree/core/test/unit" ]; then
+    fetch "https://codeload.github.com/JOSM/josm/tar.gz/refs/tags/$JOSM_REV-tested" "$tree/josm-src.tar.gz"
+    tar -xzf "$tree/josm-src.tar.gz" -C "$tree/core" --strip-components=1 --wildcards '*/test/unit/*' '*/test/config/*'
+    rm "$tree/josm-src.tar.gz"
+fi
+[ -e "$tree/plugins/00_core_test_config" ] || ln -s ../core/test/config "$tree/plugins/00_core_test_config"
 
 # lexxpluss_tools and LexxPlussExporter compile against PicLayer.jar in dist/.
 fetch "https://github.com/JOSM/PicLayer/releases/download/$PICLAYER_VERSION/PicLayer.jar" "$tree/dist/PicLayer.jar"
