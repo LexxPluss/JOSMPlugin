@@ -90,12 +90,14 @@ jobs:
       # Restored after the tree is created: setup-josm-tree.sh refuses a
       # non-empty directory that has no versions file.
       # josm-ant sets user.home to $JOSM_TREE/.ant-home, so ivy caches there.
+      # A cache is never saved again under the same key, so the key also
+      # covers the test scripts, which resolve the test libraries.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: ivy_cache
         if: steps.setup.outcome == 'success'
         with:
           path: ${{ env.JOSM_TREE }}/.ant-home
-          key: josm-ivy-${{ runner.os }}-${{ hashFiles('tools/josm-env.sh') }}
+          key: josm-ivy-${{ runner.os }}-${{ hashFiles('tools/josm-env.sh', 'tools/josm-test', 'tools/josm-test-classes.xml') }}
           restore-keys: josm-ivy-${{ runner.os }}-
 
       # Each build runs even if another one failed, to show all errors.
@@ -112,6 +114,21 @@ jobs:
         if: steps.changes.outputs.LexxPlussImporter == 'true' && steps.setup.outcome == 'success' && !cancelled()
         run: tools/josm-ant LexxPlussImporter clean dist
 
+      # Tests run for the plugins built above. tools/josm-test fails on a
+      # failed, errored or skipped test, and when no test ran.
+      - name: Test lexxpluss_tools
+        id: test_tools
+        if: steps.build_tools.outcome == 'success' && !cancelled()
+        run: tools/josm-test lexxpluss_tools
+      - name: Test LexxPlussExporter
+        id: test_exporter
+        if: steps.build_exporter.outcome == 'success' && !cancelled()
+        run: tools/josm-test LexxPlussExporter
+      - name: Test LexxPlussImporter
+        id: test_importer
+        if: steps.build_importer.outcome == 'success' && !cancelled()
+        run: tools/josm-test LexxPlussImporter
+
       # Saved only by a successful run. A failed run may hold a half-done
       # resolve (a josm-nexus error), and restoring it would keep later
       # runs failing. Pull requests restore the cache saved on master.
@@ -120,6 +137,13 @@ jobs:
         with:
           path: ${{ env.JOSM_TREE }}/.ant-home
           key: ${{ steps.ivy_cache.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.setup.outcome == 'success' && !cancelled()
+        with:
+          name: test-reports
+          path: ${{ env.JOSM_TREE }}/build/*/test/report/
+          if-no-files-found: ignore
 
       # One artifact per jar, and only for the plugins built above.
       # archive: false uploads the jar itself, named after the file.
