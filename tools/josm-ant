@@ -16,10 +16,13 @@ require_jdk
 # Pass the symlinked path with -f. Otherwise ant opens build.xml by its
 # real path, and ../build-common.xml resolves outside the tree.
 # build.dir and doc.dir keep build output out of this repository.
-# user.home keeps the ivy cache in the tree. josm.plugins.dir points
+# josm.plugins.dir points
 # "install" at the tree's JOSM profile; the default
 # (~/.local/share/JOSM/plugins) is not read while ~/.josm exists.
-export ANT_OPTS="${ANT_OPTS:-} -Duser.home=$tree/.ant-home"
+# Unit tests get josm.home as ../00_core_test_config/unit-josm.home,
+# relative to the working directory, so ant runs from a directory in the tree.
+export ANT_OPTS="${ANT_OPTS:-} -Duser.home=$ant_home"
+cd "$tree/plugins/00_tools"
 exec ant -f "$tree/plugins/$plugin/build.xml" \
     -Dplugin.build.dir="$tree/build/$plugin/classes" \
     -Dplugin.doc.dir="$tree/build/$plugin/javadoc" \

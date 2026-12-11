@@ -89,7 +89,7 @@ jobs:
 
       # Restored after the tree is created: setup-josm-tree.sh refuses a
       # non-empty directory that has no versions file.
-      # josm-ant sets user.home to $JOSM_TREE/.ant-home, so ivy caches there.
+      # josm-ant sets user.home to $JOSM_TREE/.ant-home (ant_home in josm-env.sh), so ivy caches there.
       # A cache is never saved again under the same key, so the key also
       # covers the test scripts, which resolve the test libraries.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -114,18 +114,14 @@ jobs:
         if: steps.changes.outputs.LexxPlussImporter == 'true' && steps.setup.outcome == 'success' && !cancelled()
         run: tools/josm-ant LexxPlussImporter clean dist
 
-      # Tests run for the plugins built above. tools/josm-test fails on a
-      # failed, errored or skipped test, and when no test ran.
+      # Tests run for the plugins built above.
       - name: Test lexxpluss_tools
-        id: test_tools
         if: steps.build_tools.outcome == 'success' && !cancelled()
         run: tools/josm-test lexxpluss_tools
       - name: Test LexxPlussExporter
-        id: test_exporter
         if: steps.build_exporter.outcome == 'success' && !cancelled()
         run: tools/josm-test LexxPlussExporter
       - name: Test LexxPlussImporter
-        id: test_importer
         if: steps.build_importer.outcome == 'success' && !cancelled()
         run: tools/josm-test LexxPlussImporter
 

@@ -11,7 +11,7 @@
     <property name="dest" location="${core}/test/build/unit"/>
 
     <target name="compile">
-        <!-- build-common.xml downloads ivy.jar into ${user.home}/.ant/lib during dist. -->
+        <!-- tools/josm-test runs init-ivy first, which downloads ivy.jar. -->
         <taskdef resource="org/apache/ivy/ant/antlib.xml" uri="antlib:org.apache.ivy.ant">
             <classpath><fileset dir="${user.home}/.ant/lib" includes="*.jar"/></classpath>
         </taskdef>

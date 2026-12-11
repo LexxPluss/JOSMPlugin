@@ -17,14 +17,6 @@ else
     echo "$versions" > "$versions_file"
 fi
 
-fetch() { # url dest
-    [ -s "$2" ] && return 0
-    echo "fetch $1"
-    mkdir -p "$(dirname "$2")"
-    curl -sSfL -o "$2.part" "$1"
-    mv "$2.part" "$2"
-}
-
 # build-common.xml reads only these files from core, besides the jar.
 # Plugins compile against the released jar of the same revision, so the
 # JOSM source is not needed.

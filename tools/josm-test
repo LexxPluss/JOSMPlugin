@@ -15,19 +15,14 @@ require_jdk
 # build-common.xml runs tests with junitlauncher, which the Ubuntu ant
 # packages do not ship. ant also loads jars from user.home/.ant/lib.
 ant_version=$(ant -version | sed -n 's/.*version \([0-9.]*\).*/\1/p')
-launcher=$tree/.ant-home/.ant/lib/ant-junitlauncher-$ant_version.jar
-if [ ! -s "$launcher" ]; then
-    mkdir -p "$(dirname "$launcher")"
-    curl -sSfL -o "$launcher.part" \
-        "https://repo1.maven.org/maven2/org/apache/ant/ant-junitlauncher/$ant_version/ant-junitlauncher-$ant_version.jar"
-    mv "$launcher.part" "$launcher"
-fi
+fetch "https://repo1.maven.org/maven2/org/apache/ant/ant-junitlauncher/$ant_version/ant-junitlauncher-$ant_version.jar" \
+    "$ant_home/.ant/lib/ant-junitlauncher-$ant_version.jar"
 
-# JOSM's test utilities are compiled once per tree. The plugin build runs
-# first because it downloads ivy.jar, which josm-test-classes.xml uses.
+# JOSM's test utilities are compiled once per tree. init-ivy downloads
+# ivy.jar, which josm-test-classes.xml uses.
 if [ ! -d "$tree/core/test/build/unit/org" ]; then
-    "$repo/tools/josm-ant" "$plugin" dist
-    ANT_OPTS="${ANT_OPTS:-} -Duser.home=$tree/.ant-home" \
+    "$repo/tools/josm-ant" "$plugin" init-ivy
+    ANT_OPTS="${ANT_OPTS:-} -Duser.home=$ant_home" \
         ant -f "$repo/tools/josm-test-classes.xml" -Dtree="$tree"
 fi
 
@@ -37,23 +32,18 @@ fi
 testdir=$tree/build/$plugin/test
 mkdir -p "$testdir"
 ln -sfn "$repo/$plugin/test/unit" "$testdir/unit"
-if [ -d "$repo/$plugin/test/data" ]; then ln -sfn "$repo/$plugin/test/data" "$testdir/data"; fi
+for d in data lib; do
+    if [ -d "$repo/$plugin/test/$d" ]; then ln -sfn "$repo/$plugin/test/$d" "$testdir/$d"; fi
+done
 
-# The tests get josm.home as ../00_core_test_config/unit-josm.home,
-# relative to the working directory. From a real directory in
-# <tree>/plugins (not a symlink to this repository) it is in the tree.
-(
-    export JOSM_TREE="$tree"
-    cd "$tree/plugins/00_tools"
-    "$repo/tools/josm-ant" "$plugin" -Dplugin.test.dir="$testdir" test
-)
+"$repo/tools/josm-ant" "$plugin" -Dplugin.test.dir="$testdir" test
 
 # build-common.xml does not fail the build when a test fails, and a
 # failed assumption (e.g. JOSM's working-JMockit check in @Main) only
 # aborts the test. The JUnit XML reports are the result. In GitHub
 # Actions the counts also go to the job summary.
 awk '
-    BEGIN { split("tests failures skipped aborted", keys, " "); for (k in keys) sum[keys[k]] = 0 }
+    BEGIN { split("tests failures skipped aborted", keys, " ") }
     match($0, /<testsuite [^>]*>/) {
         tag = substr($0, RSTART, RLENGTH)
         for (k in keys) {
