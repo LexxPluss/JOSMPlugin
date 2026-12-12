@@ -1,7 +1,7 @@
 # 7. Allow one open map per JOSM so that map ids stay as in the file
 
-- Status: Proposed
-- Date: 2026-12-10
+- Status: Accepted
+- Date: 2026-12-12
 - Deciders: JOSMPlugin maintainers
 - Context: IOP-3795
 
@@ -28,8 +28,7 @@ LexxConfig 8aa1351b. It loads `suzuka.osm`, writes it back and compares the resu
   loaded, the next new node got id -1, and JOSM refused to add it to the dataset
   (`DataIntegrityProblemException`).
 - Two JVMs: the data that JOSM's Copy puts on the system clipboard (one way, its two nodes and its
-  tags) was read back whole by the other JVM. Copy and Paste between two running JOSMs were not
-  tried.
+  tags) was read back whole by the other JVM.
 - Comparing two versions with each id replaced by its position in the file: the renumbered
   `suzuka.osm` was the same as the file. When one node reference of a way was also pointed at
   another node, that line differed. Masking ids and refs instead hid that change.
@@ -48,7 +47,20 @@ LexxConfig 8aa1351b. It loads `suzuka.osm`, writes it back and compares the resu
   added. Without further action, the next new node got id -1, and JOSM refused to add it. With the
   counters moved below the ids of the added layer, it got -3.
 
-None of this was checked in the JOSM GUI.
+Checked in the JOSM GUI on 2026-12-12 (JOSM r19700, lexxpluss_tools 1.8.0 built from the
+implementation, by a maintainer):
+- A map opened, closed, then another opened and saved: no id-only changes, also with a map paint
+  style reload between the two.
+- A second map opened with File > Open, drag and drop, SFTP and Open Location while one was open: not
+  kept, with a notification. Before a fix, JOSM also reported "No data found" for it, because removing
+  a layer clears its data.
+- A new layer and Download along track into a new layer while a map was open: the open map was not
+  changed.
+- A session file with two data layers: JOSM showed an error for its data layers and opened none, and
+  Save Session afterwards did not overwrite the file.
+- Copy in one JOSM and Paste in a second one: the elements were pasted. Between two maps with
+  different scales, they came out at a different size.
+- GPX conversion was not checked.
 
 ## Decision
 
@@ -83,10 +95,11 @@ None of this was checked in the JOSM GUI.
 - Maps already committed with renumbered ids. They stay as they are.
 - A check in LexxConfig CI that finds id-only changes. The reviewer rule above is manual.
 - Other ways in which JOSM uses up ids while no map is open. At startup, JOSM loads the map paint
-  styles before it loads lexxpluss_tools (read from JOSM's source, not checked in the GUI). A way
-  that is not found renumbers the first ids of the next map.
-- Whether Copy and Paste work between two running JOSMs.
-- Both need a check in the JOSM GUI before this record is Accepted.
+  styles before it loads lexxpluss_tools (read from JOSM's source; in the GUI check, the first map
+  kept its ids). A way that is not found renumbers the first ids of the next map.
+- Pasting between maps with different scales. Pasted elements keep their coordinates, so they come
+  out at a different size against the other floor image (read from JOSM's source, the same as
+  pasting between two layers in one JOSM).
 
 ## Consequences
 
@@ -97,7 +110,7 @@ Positive:
 
 Negative / trade-offs:
 - Only one map can be open per JOSM. Copying between maps needs a second JOSM, which uses the same
-  preference directory as the first (not checked for conflicts).
+  preference directory as the first (two at once showed no problem in the GUI check).
 - Setting the counters back reaches a private field of JOSM. A JOSM release that renames or removes
   it breaks the reset. The guard then refuses further maps, so the failure is visible and not
   silent.
@@ -115,7 +128,7 @@ Negative / trade-offs:
 ## Confirmation
 
 None in the repository: there are no unit tests. The harness above checks the id behaviour. The
-implementation is checked by hand in the JOSM GUI: open a map, close it, open another, save, and
+implementation was checked by hand in the JOSM GUI (Context): open a map, close it, open another, save, and
 compare; reload the map paint styles between the two; and try to open a second map while one is
 open. A reviewer can find id-only changes by
 replacing each id with its position in the file in both versions and comparing them. This works
@@ -125,7 +138,7 @@ while no element was deleted, because a deletion moves the positions of the elem
 
 - JOSM gets a way to reset the id counters, or keeps the ids of a file on load in all cases.
 - Users need two maps in one JOSM, for example to merge layers.
-- Copy and Paste between two JOSMs do not work. Then a preference that allows a second map, at the
+- Copy and Paste between two JOSMs stop working. Then a preference that allows a second map, at the
   cost of renumbered ids while it is on, is the fallback.
 
 ## Alternatives considered
@@ -150,4 +163,5 @@ while no element was deleted, because a deletion moves the positions of the elem
 レイヤがあるときに中身のある2つ目のデータレイヤ（コピー・GPX からの変換も含む）が加わったら取り除き、先に閉じるよう伝える。URL やセッションから読んだマップは元ファイルを持たないので、元ファイルではなく中身で区別する。空のレイヤは id を持たず、新しいレイヤへのダウンロードが使うので残す。
 0 に戻せなかったときは、JOSM を再起動するまで次のデータレイヤを受け付けない。マップ間のコピーは JOSM を2つ起動して行う。
 レビューでは、タグ・位置・参照先が同じまま自分の id だけ変わった要素を「id だけの変更」とみなし、編集のやり直しを求める。参照先が別の要素に替わったものは本当の変更。
+2026-12-12 に JOSM の GUI で確かめた（GPX の変換は未確認）。縮尺の違うマップ間で貼ると大きさが変わるのは、ここでは決めない。
 代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。データレイヤが2つ以上あるセッションは開けない（JOSM は読んでから逆順に加えるので、残るのが振り直された方になるため、読む前に拒む）。JOSM の private フィールドに依存する。
