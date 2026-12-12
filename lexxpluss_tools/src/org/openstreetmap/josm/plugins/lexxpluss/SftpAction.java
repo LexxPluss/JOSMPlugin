@@ -24,6 +24,7 @@ import org.openstreetmap.josm.actions.OpenFileAction;
 import org.openstreetmap.josm.actions.SaveAction;
 import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.Notification;
+import org.openstreetmap.josm.gui.layer.OsmDataLayer;
 import org.openstreetmap.josm.gui.util.GuiHelper;
 import org.openstreetmap.josm.plugins.piclayer.layer.PicLayerAbstract;
 import org.openstreetmap.josm.plugins.piclayer.layer.PicLayerFromFile;
@@ -279,6 +280,12 @@ public class SftpAction extends JosmAction {
         protected void finish() {
             super.finish();
             var layerManager = MainApplication.getLayerManager();
+            // OneMapGuard has already removed the map if another one was open; its image must not be added either.
+            var osmFile = new File(basePath + ".osm");
+            if (layerManager.getLayersOfType(OsmDataLayer.class).stream()
+                    .noneMatch(l -> osmFile.equals(l.getAssociatedFile()))) {
+                return;
+            }
             var layers = layerManager.getLayers();
             var newLayerPos = layers.size();
             for (var l : layerManager.getLayersOfType(PicLayerAbstract.class)) {
