@@ -40,6 +40,8 @@ LexxConfig 8aa1351b. It loads `suzuka.osm`, writes it back and compares the resu
 - A session file holding two copies of a file with nodes -1 and -2, loaded in JOSM's order: the layer
   added first had nodes -3 and -4. With the session refused, no layer was added; a session with one
   of them opened with -1 and -2.
+  With a map open, a session with one data layer was refused before its data was read, and the open
+  map stayed.
 - Loading JOSM's map paint styles after the last map was closed moved the node counter to -3. A
   small file with nodes -1 and -2 opened next was written back as -4 and -5. With the counters set
   back after the style load, it was written back as -1 and -2.
@@ -77,7 +79,9 @@ implementation, by a maintainer):
   file has no associated file), so the guard tells them apart by their content, not by their file.
 - A session file with more than one data layer is refused before its data is read. JOSM reads all
   layers of a session before it adds them, in reverse order, so the layer kept would be the one read
-  last, whose ids were renumbered.
+  last, whose ids were renumbered. A session file is also refused while a data layer is open. JOSM
+  records a loaded session file as the current one, and Save Session would write the open map into
+  it. A refused session file is not kept as the current one.
 - An empty data layer is kept: it has no ids to keep. JOSM adds one before it downloads into a new
   layer, and removing it would merge the download into the open map.
 - If the counters cannot be set back, no further data layer is kept until JOSM restarts. The ids are
@@ -122,6 +126,9 @@ Negative / trade-offs:
   and not saved is lost.
 - A session file with more than one data layer cannot be opened in a guarded JOSM. Its data layers can
   be read only by unpacking the session file.
+- If the user picks Cancel instead of Skip in JOSM's error dialog for a refused session, JOSM still
+  records the file as the current session, as it does for any canceled session load. Save Session
+  would then overwrite it without its maps. No hook runs after Cancel, so this is left to the user.
 - The guard is in lexxpluss_tools. A user who has the other plugins but not lexxpluss_tools gets no
   guard.
 
@@ -164,4 +171,4 @@ while no element was deleted, because a deletion moves the positions of the elem
 0 に戻せなかったときは、JOSM を再起動するまで次のデータレイヤを受け付けない。マップ間のコピーは JOSM を2つ起動して行う。
 レビューでは、タグ・位置・参照先が同じまま自分の id だけ変わった要素を「id だけの変更」とみなし、編集のやり直しを求める。参照先が別の要素に替わったものは本当の変更。
 2026-12-12 に JOSM の GUI で確かめた（GPX の変換は未確認）。縮尺の違うマップ間で貼ると大きさが変わるのは、ここでは決めない。
-代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。データレイヤが2つ以上あるセッションは開けない（JOSM は読んでから逆順に加えるので、残るのが振り直された方になるため、読む前に拒む）。JOSM の private フィールドに依存する。
+代償: マップ間のコピーに JOSM がもう1つ要る。マップを開いたまま GPX を変換すると、GPX も変換結果も消える。データレイヤが2つ以上あるセッションは開けない（JOSM は読んでから逆順に加えるので、残るのが振り直された方になるため、読む前に拒む）。マップを開いたままのセッションも拒む。拒んだときのエラーで Cancel を選ぶと、そのファイルが現在のセッションに残り、セッション保存で上書きされうる。JOSM の private フィールドに依存する。

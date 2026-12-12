@@ -64,7 +64,8 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
 
     /**
      * Refuses a session file with more than one OSM data layer. JOSM reads all its layers before it adds them,
-     * in reverse order, so the guard would keep a layer whose ids were renumbered.
+     * in reverse order, so the guard would keep a layer whose ids were renumbered. Also refuses a session while
+     * a data layer is open: the guard would remove its layer, and JOSM would still record the session as current.
      */
     public static class OneMapSessionImporter extends OsmDataSessionImporter {
         @Override
@@ -77,10 +78,17 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
                     dataLayers++;
                 }
             }
+            String reason = null;
             if (dataLayers > 1) {
+                reason = "The session has " + dataLayers + " data layers.";
+            } else if (dataLayerCount() > 0) {
+                reason = "A data layer is open. Close it before you open the session.";
+            }
+            if (reason != null) {
                 // JOSM still records the file as the current session. Save Session would write it without its maps.
+                // If the user picks Cancel in JOSM's error dialog, this task does not run (ADR 0007).
                 support.addPostLayersTask(() -> SessionSaveAction.setCurrentSession(null, false));
-                throw new IllegalDataException("The session has " + dataLayers + " data layers."
+                throw new IllegalDataException(reason
                         + " JOSM can open only one map, because a second map gets new ids.");
             }
             return super.load(elem, support, progressMonitor);
