@@ -113,6 +113,9 @@ public class OneMapGuard implements LayerChangeListener, MapPaintStylesUpdateLis
         // JOSM hooks the layer up to the map view and makes it active after this event, so remove it afterwards.
         SwingUtilities.invokeLater(() -> {
             if (MainApplication.getLayerManager().containsLayer(layer)) {
+                // Removing a layer clears its data unless the data is locked. OsmImporter checks the data after
+                // this runs and would then report "No data found in file".
+                layer.getDataSet().lock();
                 MainApplication.getLayerManager().removeLayer(layer);
             }
             new Notification(layer.getName() + " was not opened. " + reason)
