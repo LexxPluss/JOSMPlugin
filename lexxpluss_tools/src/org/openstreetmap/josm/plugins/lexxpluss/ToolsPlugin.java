@@ -70,6 +70,7 @@ public class ToolsPlugin extends Plugin {
         MainMenu.add(moreMenu, new CSVPGVTapeCaptureAction());
         MainMenu.add(moreMenu, new CoordChangeListenerAction());
         OsmValidator.addTest(CustomTagTest.class);
+        OneMapGuard.install();
     }
 
     @Override
