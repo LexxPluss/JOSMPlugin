@@ -1,0 +1,27 @@
+#!/bin/sh
+# Build one plugin against the JOSM tree made by setup-josm-tree.sh.
+# Usage: tools/josm-ant <plugin> [targets...]   e.g. tools/josm-ant lexxpluss_tools clean dist
+# Env: JOSM_TREE, JOSM_JDK (defaults in tools/josm-env.sh).
+set -eu
+. "$(dirname "$0")/josm-env.sh"
+[ $# -ge 1 ] || { echo "usage: josm-ant <plugin> [targets...]" >&2; exit 2; }
+plugin=$1
+shift
+[ -f "$tree/plugins/build-common.xml" ] || { echo "no JOSM tree at $tree: run tools/setup-josm-tree.sh" >&2; exit 1; }
+[ -f "$tree/plugins/$plugin/build.xml" ] || { echo "no plugin $plugin in $tree/plugins" >&2; exit 1; }
+check_tree_versions
+check_plugin_link "$plugin"
+require_jdk
+
+# Pass the symlinked path with -f. Otherwise ant opens build.xml by its
+# real path, and ../build-common.xml resolves outside the tree.
+# build.dir and doc.dir keep build output out of this repository.
+# user.home keeps the ivy cache in the tree. josm.plugins.dir points
+# "install" at the tree's JOSM profile; the default
+# (~/.local/share/JOSM/plugins) is not read while ~/.josm exists.
+export ANT_OPTS="${ANT_OPTS:-} -Duser.home=$tree/.ant-home"
+exec ant -f "$tree/plugins/$plugin/build.xml" \
+    -Dplugin.build.dir="$tree/build/$plugin/classes" \
+    -Dplugin.doc.dir="$tree/build/$plugin/javadoc" \
+    -Djosm.plugins.dir="$tree/josm-home/plugins" \
+    "$@"
