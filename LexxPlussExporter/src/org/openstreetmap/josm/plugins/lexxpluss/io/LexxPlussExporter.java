@@ -13,7 +13,6 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -149,10 +148,20 @@ public class LexxPlussExporter extends OsmExporter {
         // 保存するレイヤーのデータセットを取得
         DataSet dataSet = layer.getDataSet();
         //System.out.println("dataSet Count=" + dataSet.getNodes().size());
+        // スケール補正値
+        double initialImageScale = getInitialImageScale(picLayer);
+        double scaleX = (100.0 * getMetersPerEasting(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_x);
+        double scaleY = (100.0 * getMetersPerNorthing(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_y);
+        // The lookups return NaN when reading the PicLayer members by reflection fails.
+        // A NaN scale would put NaN in every X_image/Y_image, so the save stops before the dataset changes (IOP-3787).
+        if (!Double.isFinite(scaleX) || !Double.isFinite(scaleY)) {
+            throw new IOException(tr("The image scale is not a finite number (scaleX={0}, scaleY={1}), so the file was not saved."
+                    + " The PicLayer version may not be supported; see the log for details.", scaleX, scaleY));
+        }
         dataSet.beginUpdate();
         try {
-            putImageCoordinates(dataSet, tags, picLayer, image, transform, imagePosition, center,
-                    pixel_per_en_x, pixel_per_en_y, pic_offset_x, pic_offset_y);
+            putImageCoordinates(dataSet, tags, image, transform, center,
+                    pixel_per_en_x, pixel_per_en_y, pic_offset_x, pic_offset_y, scaleX, scaleY);
         } finally {
             // An update left open keeps the write lock and holds back dataset events (IOP-3786).
             dataSet.endUpdate();
@@ -164,15 +173,15 @@ public class LexxPlussExporter extends OsmExporter {
     // Puts X_image/Y_image on every node and the transform tags on the transform matrix way.
     // If the transform or the rescaling fails, it logs a warning and returns. The tags already put stay as they are.
     // The caller must hold the dataset update.
-    private void putImageCoordinates(DataSet dataSet, TagMap tags, PicLayerAbstract picLayer, Image image,
-            AffineTransform transform, EastNorth imagePosition, EastNorth center,
-            double pixel_per_en_x, double pixel_per_en_y, double pic_offset_x, double pic_offset_y) {
+    private void putImageCoordinates(DataSet dataSet, TagMap tags, Image image,
+            AffineTransform transform, EastNorth center,
+            double pixel_per_en_x, double pixel_per_en_y, double pic_offset_x, double pic_offset_y,
+            double scaleX, double scaleY) {
         List<Node> nodes = new ArrayList<Node>(dataSet.getNodes());
         double[] srcPts = new double[nodes.size() * 2];
         double[] dstPts = new double[srcPts.length];
         // 座標変換準備
         int ofs = 0;
-        double initialImageScale = getInitialImageScale(picLayer);
         for (Node node : nodes) {
             EastNorth pos = node.getEastNorth();
             srcPts[ofs * 2] = (pos.east() - center.east()) * pixel_per_en_x;
@@ -215,16 +224,9 @@ public class LexxPlussExporter extends OsmExporter {
         // スケール調整
         ofs = 0;
         try {
-            // System.out.println("getMetersPerEasting=" + getMetersPerEasting(picLayer, imagePosition));
-            // System.out.println("getMetersPerNorthing=" + getMetersPerNorthing(picLayer, imagePosition));
             // 画像半縦幅、半横幅
             double hw = image.getWidth(null) / 2.0;
             double hh = image.getHeight(null) / 2.0;
-            // スケール補正値
-            double scaleX = (100.0 * getMetersPerEasting(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_x);
-            double scaleY = (100.0 * getMetersPerNorthing(picLayer, imagePosition)) / (initialImageScale * pixel_per_en_y);
-            // System.out.println("scaleX=" + scaleX);
-            // System.out.println("scaleY=" + scaleY);
 
             tags.put("hw", Double.valueOf(hw).toString());
             tags.put("hh", Double.valueOf(hh).toString());
@@ -374,7 +376,7 @@ public class LexxPlussExporter extends OsmExporter {
             f.setAccessible(true);
             r = (double)f.get(picLayer);
         }
-        catch (NoSuchFieldException | IllegalAccessException e) {
+        catch (ReflectiveOperationException | RuntimeException e) {
             Logging.log(Level.WARNING, "Could not get PicLayerAbstract.initialImageScale.", e);
         }
         return r;
@@ -396,7 +398,7 @@ public class LexxPlussExporter extends OsmExporter {
             m.setAccessible(true);
             r = (double)m.invoke(picLayer, en); 
         }
-        catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
+        catch (ReflectiveOperationException | RuntimeException e) {
             Logging.log(Level.WARNING, "Could not invoke PicLayerAbstract.getMetersPerEasting.", e);
         }
         return r;
@@ -418,7 +420,7 @@ public class LexxPlussExporter extends OsmExporter {
             m.setAccessible(true);
             r = (double)m.invoke(picLayer, en); 
         }
-        catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
+        catch (ReflectiveOperationException | RuntimeException e) {
             Logging.log(Level.WARNING, "Could not invoke PicLayerAbstract.getMetersPerNorthing.", e);
         }
         return r;
