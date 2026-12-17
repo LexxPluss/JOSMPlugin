@@ -18,6 +18,7 @@ Search for and install lexxpluss_tools from the JOSM plugin configuration screen
 8. Conversion of Area to safety area.
 9. Conversion of Area to non-stop area.
 10. Tag checking of LexxPluss specifications.
+11. One map per JOSM, so that a map keeps the ids in its file.
 
 The plugin's functionality automatically sets the Tag and unique ID; manual setting of the Tag is not required.
 
@@ -98,3 +99,11 @@ Validation of the JOSM standard, which is not related to the LexxPluss specifica
 By double-clicking on a node in the Validation windows and selecting Zoom to selection from the View menu, the error node can be displayed.
 
 ![zoomtoselection](images/12jumptoerror.gif)
+
+## One Map per JOSM
+
+JOSM can open only one map at a time. If a data layer is open, a second one that has data (a map, a copied layer or a layer converted from GPX) is closed right after it opens, and a notification tells you to close the open data layer first. An empty new layer stays open. Converting a GPX layer while a map is open therefore loses both the GPX layer and the converted layer: open the GPX file again after you close the map. A track recorded in JOSM and not saved is lost, so save it first. A session file with more than one data layer, or any session file while a data layer is open, is refused: JOSM shows an error for each of its data layers and opens none of them. In that error, choose "Skip layer and continue", not Cancel. After Cancel, JOSM still treats the file as the current session, and Save Session would overwrite it without its maps.
+
+JOSM gives a map new ids when it is opened after another map, even after that map was closed. The new ids show up as changes in the map diff. With one map per JOSM, the ids in the file stay as they are.
+
+To copy elements from one map to another, start a second JOSM, open the other map there, and copy and paste between the two windows.

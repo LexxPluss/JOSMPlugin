@@ -149,9 +149,24 @@ public class LexxPlussExporter extends OsmExporter {
         // 保存するレイヤーのデータセットを取得
         DataSet dataSet = layer.getDataSet();
         //System.out.println("dataSet Count=" + dataSet.getNodes().size());
-        //dataSet.lock();
         dataSet.beginUpdate();
-         
+        try {
+            putImageCoordinates(dataSet, tags, picLayer, image, transform, imagePosition, center,
+                    pixel_per_en_x, pixel_per_en_y, pic_offset_x, pic_offset_y);
+        } finally {
+            // An update left open keeps the write lock and holds back dataset events (IOP-3786).
+            dataSet.endUpdate();
+        }
+        // 基底クラスのファイル保存メソッドを実行する
+        writeDataSet(file, dataSet);
+    }
+
+    // Puts X_image/Y_image on every node and the transform tags on the transform matrix way.
+    // If the transform or the rescaling fails, it logs a warning and returns. The tags already put stay as they are.
+    // The caller must hold the dataset update.
+    private void putImageCoordinates(DataSet dataSet, TagMap tags, PicLayerAbstract picLayer, Image image,
+            AffineTransform transform, EastNorth imagePosition, EastNorth center,
+            double pixel_per_en_x, double pixel_per_en_y, double pic_offset_x, double pic_offset_y) {
         List<Node> nodes = new ArrayList<Node>(dataSet.getNodes());
         double[] srcPts = new double[nodes.size() * 2];
         double[] dstPts = new double[srcPts.length];
@@ -195,9 +210,6 @@ public class LexxPlussExporter extends OsmExporter {
             
         } catch (NoninvertibleTransformException e) {
             Logging.log(Level.WARNING, "Could not inverseTransform.", e);
-            dataSet.endUpdate();
-            // 通常のOSM保存処理を実行させる
-            writeDataSet(file, layer.getDataSet());
             return;
         }
         // スケール調整
@@ -245,16 +257,9 @@ public class LexxPlussExporter extends OsmExporter {
             }
         } catch (Exception e) {
             Logging.log(Level.WARNING, "Could not rescaling.", e);
-            dataSet.endUpdate();
-            // 通常のOSM保存処理を実行させる
-            writeDataSet(file, layer.getDataSet());
             return;
         }
         updateTransformMatrixWay(dataSet, tags);
-        dataSet.endUpdate();
-        //dataSet.unlock();
-        // 基底クラスのファイル保存メソッドを実行する
-        writeDataSet(file, layer.getDataSet());
     }
 
     /**
