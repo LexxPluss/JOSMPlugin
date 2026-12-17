@@ -14,7 +14,17 @@ tree=${JOSM_TREE:-$HOME/workspace/josm}
 case $tree in /*) ;; *) tree=$PWD/$tree ;; esac
 case $tree in *[[:space:]]*) echo "the JOSM tree path must not contain spaces: $tree" >&2; exit 1 ;; esac
 versions_file=$tree/versions
+# ant runs with user.home here, so the ivy cache and ~/.ant/lib are in the tree.
+ant_home=$tree/.ant-home
 versions="josm=$JOSM_REV josm-plugins=$PLUGINS_COMMIT PicLayer=$PICLAYER_VERSION"
+
+fetch() { # url dest
+    [ -s "$2" ] && return 0
+    echo "fetch $1"
+    mkdir -p "$(dirname "$2")"
+    curl -sSfL -o "$2.part" "$1"
+    mv "$2.part" "$2"
+}
 
 # A tree made for other versions, or by hand, would build against its old
 # files without any error, so the scripts stop instead.

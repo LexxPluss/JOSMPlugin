@@ -14,3 +14,4 @@ with a new one and link both.
 | [0005](0005-release-per-plugin-and-copy-the-others.md) | Release one plugin per tag, and copy the other two jars into the release | Accepted |
 | [0006](0006-stop-the-save-when-the-image-scale-is-unknown.md) | Stop the save when the image scale cannot be read | Accepted |
 | [0007](0007-one-map-per-josm.md) | Allow one open map per JOSM so that map ids stay as in the file | Accepted |
+| [0008](0008-josm-test-utilities-from-the-tested-tag.md) | Take JOSM's test utilities from the source of the tested revision | Accepted |
