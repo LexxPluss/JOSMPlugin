@@ -29,7 +29,6 @@ public class LexxPlussImporter extends OsmImporter {
 	{
 		// Use our filter
 		super(FILE_FILTER_LEXX);
-		m_reader = new LexxPlussReader();
 	}
 	
 	
@@ -37,21 +36,30 @@ public class LexxPlussImporter extends OsmImporter {
     protected DataSet parseDataSet(InputStream in, ProgressMonitor progressMonitor) throws IllegalDataException
 	{
 		// replace original OsmReader to our inherited class
-        return m_reader.execParse(in, progressMonitor);
+		// m_reader is null when JOSM calls loadLayer directly; such a file is read without a transform.
+		LexxPlussReader reader = m_reader != null ? m_reader : new LexxPlussReader();
+        return reader.execParse(in, progressMonitor);
     }
 
     @Override
     public void importData(File file, ProgressMonitor progressMonitor) throws IOException, IllegalDataException
     {
-    	// try to get transform info first
-    	try (InputStream in = Compression.getUncompressedFileInputStream(file)) {
-    		m_reader.readTransformInfo(in);
-    	} catch (FileNotFoundException e) {
-    		Logging.error(e);
-    		throw new IOException(tr("File ''{0}'' does not exist.", file.getName()), e);
-        }
-    	// then do normal process
-    	super.importData(file, progressMonitor);
+    	// JOSM registers one importer for every File > Open. A reused OsmReader keeps the previous
+    	// file's primitives, so the next parse fails with DataIntegrityProblemException.
+    	m_reader = new LexxPlussReader();
+    	try {
+    		// try to get transform info first
+    		try (InputStream in = Compression.getUncompressedFileInputStream(file)) {
+    			m_reader.readTransformInfo(in);
+    		} catch (FileNotFoundException e) {
+    			Logging.error(e);
+    			throw new IOException(tr("File ''{0}'' does not exist.", file.getName()), e);
+    		}
+    		// then do normal process
+    		super.importData(file, progressMonitor);
+    	} finally {
+    		m_reader = null;
+    	}
     }
 
 

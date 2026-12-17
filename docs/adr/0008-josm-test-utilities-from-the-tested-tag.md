@@ -1,4 +1,4 @@
-# 6. Take JOSM's test utilities from the source of the tested revision
+# 8. Take JOSM's test utilities from the source of the tested revision
 
 - Status: Accepted
 - Date: 2026-12-11
