@@ -89,6 +89,70 @@ These artifacts are build output for review, not releases.
 
 The ivy cache is kept between runs, keyed on `tools/josm-env.sh`. Only a successful run saves it, and a pull request can restore the one saved on `master`. Without the cache, a run downloads Error Prone and the other ivy dependencies again (15-20 minutes locally).
 
+## Release
+
+JOSM's plugin list downloads the three jars from the latest release on GitHub (`releases/latest/download/<jar>`).
+The latest release must therefore hold all three: `lexxpluss_tools.jar`, `lexxpluss.jar` and `lexxpluss_importer.jar`.
+
+A release is made for one plugin (ADR 0005).
+`.github/workflows/release.yml` runs when a tag `<plugin directory>/v<plugin.version>` is pushed.
+It builds that plugin, copies the other two jars unchanged from the latest release, and creates a **draft** release with the three jars.
+It fails without leaving a draft when:
+
+- the tagged commit is not on `master`;
+- the tag's version differs from `plugin.version` in the plugin's `build.xml`;
+- the tag's version is not newer than that plugin's jar in the latest release (`plugin.version` was not bumped);
+- the built jar's `Plugin-Version` or Java target differs from `build.xml` (checked with `tools/check-jar`);
+- a jar cannot be copied from the latest release;
+- another draft release exists;
+- a release for the tag already exists. Do not delete that release: bump `plugin.version` and tag the new version.
+
+When the upload of a jar fails, the job deletes the partial draft and keeps the tag. Re-run the failed job.
+If the error says the draft could not be deleted, delete only the draft (`gh release delete <tag> --yes`, without `--cleanup-tag`) and re-run the job.
+If the error says the release could not be read, check it on the Releases page: the draft may be complete or partial.
+If the error says no draft was made, re-run the job.
+If the error says the release is not a draft, do not delete it: another release with this tag was published. Check it on the Releases page.
+
+A draft holds the jars of the release that was latest when it was made.
+Two drafts would copy the same latest release, so publishing the second would put back the first one's old jar.
+Publish or delete a draft before tagging the next plugin, and do not make releases outside this workflow.
+Only one run waits at a time: if a third tag is pushed while one run is going and another waits, the waiting run is cancelled and its tag gets no draft.
+A cancelled run is shown as cancelled, not failed. Delete that tag and push it again, as below.
+
+Procedure:
+
+1. Bump `plugin.version` in the plugin's `build.xml` in a pull request, and merge it.
+2. Tag the merge commit on `master` and push the tag:
+
+   ```sh
+   git fetch origin && git tag lexxpluss_tools/v1.7.2 origin/master
+   git push origin lexxpluss_tools/v1.7.2
+   ```
+
+3. Wait for the `release` workflow, then open the draft on the Releases page. Check that:
+   - it has the three jars;
+   - the first three lines of the body list the expected versions;
+   - the release named in "copied unchanged from ..." is still the latest release (`gh release view --json tagName`). If not, delete the draft and the tag as below, and tag again.
+4. Publish it as the latest release:
+
+   ```sh
+   gh release edit lexxpluss_tools/v1.7.2 --draft=false --latest
+   ```
+
+   `--latest` sets it as the latest release explicitly, instead of leaving the choice to GitHub's defaults.
+   On the web page, edit the draft, tick "Set as the latest release", and publish.
+
+The jars of the plugins not released stay as they were, including their Java target.
+
+For the other failures, or when a draft must be discarded, delete the draft and the tag, fix the cause, and tag again.
+The tag must be deleted first: pushing a tag that already exists starts no run.
+
+```sh
+gh release delete lexxpluss_tools/v1.7.2 --cleanup-tag --yes   # when a draft was created
+git push origin --delete lexxpluss_tools/v1.7.2                # when no draft was created
+git tag -d lexxpluss_tools/v1.7.2
+```
+
 ## Install for testing
 
 ```sh
