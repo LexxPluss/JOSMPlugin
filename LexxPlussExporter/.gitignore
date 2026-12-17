@@ -1,0 +1,8 @@
+# Copyright (c) 2024, LexxPluss Inc.
+# All rights reserved.
+
+/build/
+/javadoc/
+# build-common.xml writes these next to build.xml and deletes them at the end.
+/MANIFEST*
+/REVISION.XML
