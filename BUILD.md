@@ -96,7 +96,8 @@ The ivy cache is kept between runs, keyed on `tools/josm-env.sh` and the test sc
 ## Unit tests
 
 Each plugin has unit tests under `<plugin>/test/unit`, run with JUnit 5 and JOSM's test annotations (`@Main`, `@BasicPreferences`, ...).
-For now each plugin has one smoke test: it constructs the plugin class in a headless JOSM and checks what it registers (menu items, validator test, file importer or exporter).
+Each plugin has a smoke test: it constructs the plugin class in a headless JOSM and checks what it registers (menu items, validator test, file importer or exporter).
+`CustomTagTestTest` in `lexxpluss_tools` checks the tag values that the validator accepts.
 
 ```sh
 tools/josm-test lexxpluss_tools
