@@ -19,9 +19,9 @@ final class BooleanTagValues {
     static final String YES = "yes";
     static final String NO = "no";
 
-    /** Written by the action. LexxAuto's non-stop area visualizer shows only "true". */
+    /** Written by the action. Older LexxAuto draws the marker only for "true". */
     static final String NON_STOP_AREA_ON = "true";
-    /** Written by the action. LexxAuto turns a safety zone off only for "off". */
+    /** Written by the action. Older LexxAuto turns a safety zone off only for "off". */
     static final String SAFETY_OFF = "off";
 
     // CustomTagTest accepts yes/no and the legacy value. Existing maps carry the

@@ -14,8 +14,8 @@ for `non_stop_area`, and the validator accepted only those values.
 A map is read by the LexxAuto release on the robot. LexxAuto PR 4573
 (AMRSW-3982) adds `yes`/`no`; it was open on 2026-12-24. A release without
 it reads `front_safety=no` as on, so a zone meant to switch a sensor off
-keeps it on. It reads `non_stop_area=yes` as set, but does not draw the
-marker.
+keeps it on. It reads `non_stop_area` by presence: `yes` works except that
+the marker is not drawn, and `no` still makes a non-stop zone.
 
 JOSM's plugin list gives every user the latest release (ADR 0005), so a
 release cannot be limited to the sites whose robots are already updated.
@@ -49,8 +49,8 @@ Positive:
 - Users who have step 1 see no false errors in maps written after step 2.
 
 Negative / trade-offs:
-- After step 1, a hand-written `no` on a safety tag passes the validator even
-  when the target robot still reads it as on.
+- After step 1, a hand-written `no` on a safety tag or `non_stop_area` passes
+  the validator even when the target robot still reads it as on.
 - Until step 2, new maps still get the legacy values.
 - Someone has to know which LexxAuto release each site runs before step 2.
 
@@ -72,6 +72,10 @@ step 2 cannot wait for it.
 - **A JOSM preference that selects the written values.** Rejected: users would
   have to know the LexxAuto release of the target robot, and a wrong choice
   leaves a safety sensor on.
+- **Accept `no`, but show a warning until step 2.** Rejected: the tools never
+  write `no` in step 1, so it only helps with hand-written values. Users who
+  stay on that version would see a warning for every safety area written
+  after step 2.
 
 ## 日本語
 
