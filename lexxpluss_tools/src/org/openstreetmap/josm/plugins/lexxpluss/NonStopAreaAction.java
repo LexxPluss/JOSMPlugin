@@ -38,7 +38,7 @@ public class NonStopAreaAction extends JosmAction {
         Collection<Command> cmds = new LinkedList<>();
         cmds.add(new ChangePropertyCommand(way, "area_base", "movable"));
         cmds.add(new ChangePropertyCommand(way, "area_name", "non stop"));
-        cmds.add(new ChangePropertyCommand(way, "non_stop_area", BooleanTagValues.NON_STOP_AREA_ON));
+        cmds.add(new ChangePropertyCommand(way, "non_stop_area", BooleanTagValues.YES));
         UndoRedoHandler.getInstance().add(new SequenceCommand("Non-Stop area", cmds));
     }
 

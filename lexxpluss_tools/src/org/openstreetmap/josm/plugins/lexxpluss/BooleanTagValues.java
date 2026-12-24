@@ -10,22 +10,15 @@ import java.util.Set;
 
 /**
  * Values written to and accepted for boolean-like LexxPluss tags.
- * The written values stay legacy until the robots in the field run a LexxAuto
- * release that reads yes/no (ADR 0009). Older ones read front_safety=no as on.
+ * Actions write yes/no. LexxAuto releases without AMRSW-3982 read
+ * front_safety=no as on (ADR 0009).
  */
 final class BooleanTagValues {
-    // Actions may write these only for tags that every LexxAuto release in the
-    // field reads as yes/no, such as oneway on a line.
     static final String YES = "yes";
     static final String NO = "no";
 
-    /** Written by the action. Older LexxAuto draws the marker only for "true". */
-    static final String NON_STOP_AREA_ON = "true";
-    /** Written by the action. Older LexxAuto turns a safety zone off only for "off". */
-    static final String SAFETY_OFF = "off";
-
     // CustomTagTest accepts yes/no and the legacy value. Existing maps carry the
-    // legacy values, so keep them after the written values switch to yes/no.
+    // legacy values and are not converted.
     static final Set<String> NON_STOP_AREA_VALUES = Set.of(YES, NO, "true");
     static final Set<String> SAFETY_VALUES = Set.of(YES, NO, "off");
 
