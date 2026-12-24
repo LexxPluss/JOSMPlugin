@@ -15,3 +15,4 @@ with a new one and link both.
 | [0006](0006-stop-the-save-when-the-image-scale-is-unknown.md) | Stop the save when the image scale cannot be read | Accepted |
 | [0007](0007-one-map-per-josm.md) | Allow one open map per JOSM so that map ids stay as in the file | Accepted |
 | [0008](0008-josm-test-utilities-from-the-tested-tag.md) | Take JOSM's test utilities from the source of the tested revision | Accepted |
+| [0009](0009-accept-yes-no-before-writing-it.md) | Accept yes/no in the validator before the tools write it | Accepted |
